@@ -62,7 +62,7 @@ Pagamentos são registros manuais. Ingredientes são baixados manualmente no est
 
 Plano e critérios: [docs/plano-ux-mobile.md](docs/plano-ux-mobile.md).
 
-Testes dos modelos de navegação e pedidos: `node tests/mobile-models.mjs`.
+Testes dos modelos de navegação, pedidos e fechamento: `node tests/mobile-models.mjs`.
 Os testes não substituem a conferência de layout em aparelhos reais.
 
 Testes funcionais sem acesso ao restaurante: `node tests/mobile-dom.mjs`.

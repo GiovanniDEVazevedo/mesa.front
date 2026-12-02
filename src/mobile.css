@@ -1,5 +1,6 @@
 /* Regras de uso por toque, carregadas após os estilos de cada área. */
 .operation-summary > summary { display: none; }
+.stock-summary > summary, .closing-overview > summary { display: none; }
 .management-links { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .management-links > button { display: flex; align-items: center; gap: 14px; padding: 22px; background: #fff; border: 1px solid #e7e0d1; border-radius: 12px; text-align: left; font-size: 16px; }
 .management-links > button > span { flex: 1; }
@@ -34,6 +35,22 @@
 .kitchen-read-notes h3 { font-size: 16px; margin-bottom: 8px; }
 .kitchen-read-notes p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 18px; line-height: 1.6; }
 .kitchen-read-waiter { font-size: 16px; margin-top: 18px; }
+.closing-workspace [hidden] { display: none !important; }
+.stock-mobile-list { display: grid; gap: 14px; }
+.stock-mobile-card { padding: 16px; border: 1px solid #e4dbc8; border-radius: 12px; background: #fff; }
+.stock-mobile-card > header { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.stock-mobile-card h3 { font-size: 18px; line-height: 1.4; }
+.stock-mobile-card header p { font-size: 14px; color: #675f50; margin-top: 4px; }
+.stock-mobile-balance { display: flex; flex-direction: column; gap: 6px; margin: 18px 0; }
+.stock-mobile-balance > strong { font-size: 28px; }
+.stock-mobile-balance small { font-size: 18px; font-weight: 400; }
+.stock-mobile-balance > span { font-size: 14px; color: #675f50; }
+.stock-mobile-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.stock-mobile-actions > .btn { padding: 10px 6px; gap: 5px; }
+.stock-mobile-actions > .stock-mobile-preset { grid-column: 1 / -1; }
+.stock-mobile-cost { border-top: 1px solid #e9e2d3; margin-top: 12px; font-size: 14px; }
+.stock-mobile-cost summary { padding: 14px 0; min-height: 48px; cursor: pointer; color: #5e5545; }
+.stock-mobile-cost p { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; }
 @media (max-width: 760px) {
   body { font-size: 16px; }
   .main-content { padding: 18px 16px calc(90px + env(safe-area-inset-bottom)); }
@@ -175,6 +192,42 @@
   .queue-heading-actions > .btn { max-width: 170px; white-space: normal; }
   .kitchen-read-dialog { max-height: 96dvh; }
   .queue-view:not(.kitchen-only) .main-content { padding-bottom: 20px; }
+  .stock-mobile-card .stock-badge { font-size: 13px; }
+  .stock-hero-copy .eyebrow, .stock-hero-icon { display: none; }
+  .stock-hero { padding: 16px; }
+  .stock-hero-copy h2 { font-size: 22px; }
+  .stock-hero-copy p { font-size: 14px; line-height: 1.5; }
+  .stock-summary, .closing-overview { margin-bottom: 18px; border: 1px solid #e2dbcc; border-radius: 10px; background: #fffefa; }
+  .stock-summary > summary, .closing-overview > summary { display: flex; flex-direction: column; gap: 4px; min-height: 48px; padding: 14px; cursor: pointer; font-size: 14px; }
+  .stock-summary > summary > strong { font-size: 13px; color: #665d4c; font-weight: 400; }
+  .stock-summary[open] .stock-kpis { display: grid; margin: 0; padding: 0 10px 10px; }
+  .stock-summary .stock-kpis small { font-size: 12px; }
+  .stock-summary .stock-kpi-link { min-height: 44px; font-size: 13px; }
+  .stock-toolbar .filter-field { width: 100%; justify-content: space-between; }
+  .stock-toolbar .filter-field select { font-size: 16px; min-height: 48px; }
+  .closing-overview[open] .closing-summary-cards { display: grid; padding: 0 10px 10px; margin: 0; }
+  .closing-overview .closing-summary-cards small { font-size: 12px; }
+  .closing-hero { padding: 16px; }
+  .closing-hero-icon { display: none; }
+  .closing-hero p, .closing-card-title p, .closing-footnote { font-size: 14px; line-height: 1.5; }
+  .closing-step-navigation { display: flex; gap: 8px; margin: 18px 0; }
+  .closing-step-navigation > button { flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 4px; border: 1px solid #ded3ba; background: #fff; color: #514736; border-radius: 8px; font-size: 14px; }
+  .closing-step-navigation > button.current { background: #29271f; color: #fff; border-color: #29271f; }
+  .closing-step-navigation b { font-size: 12px; }
+  .closing-step-heading { font-size: 20px; margin: 0 0 16px; scroll-margin-top: 20px; }
+  .closing-form-grid { display: block; }
+  .closing-step-2 .closing-form-grid { display: none; }
+  .closing-account { grid-template-columns: minmax(0, 1fr) auto; }
+  .closing-account > label { grid-column: 1 / -1; }
+  .closing-account select, .cash-adjustment input, .cash-adjustment select, .next-day-card textarea { font-size: 16px; min-height: 48px; }
+  .closing-account strong { font-size: 16px; }
+  .closing-account small { font-size: 13px; }
+  .closing-step-actions { display: flex; gap: 10px; margin-top: 18px; }
+  .closing-step-actions > .btn { flex: 1; }
+  .closing-step-help { font-size: 14px; line-height: 1.5; margin-top: 12px; color: #66553b; }
+  .closing-confirm-bar .checkbox-field { min-height: 52px; }
+  .closing-confirm-bar .checkbox-field strong { font-size: 14px; }
+  .closing-confirm-bar .checkbox-field small { font-size: 13px; }
 }
 @media (max-width: 760px) and (min-height: 701px) {
   .queue-view.kitchen-only .main-content { height: calc(100dvh - 65px); }

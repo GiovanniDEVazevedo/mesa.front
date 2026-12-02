@@ -25,6 +25,7 @@ function globals(dom, width) {
   Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true });
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   window.scrollTo = () => {};
+  window.HTMLElement.prototype.scrollIntoView = () => {};
   window.matchMedia = query => ({ matches: query.includes('max-width') ? width <= 760 : width >= 1024, media: query, addEventListener() {}, removeEventListener() {} });
 }
 globals(initialDom, 390);
@@ -47,9 +48,11 @@ function stateFixture() {
 async function app(role = 'waiter', width = 390, setup = () => {}) {
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://mesa.test', pretendToBeVisual: true });
   globals(dom, width);
-  const data = stateFixture(), posts = [], options = {mode:'success'};
+  const data = stateFixture(), posts = [], writes = [], options = {mode:'success'};
+  const inventory={categories:[{id:'grocery',name:'Mercearia',icon:'wheat',normalized_name:'mercearia'}],items:[{id:'rice',name:'Arroz',normalized_name:'arroz',category_id:'grocery',unit:'kg',quantity_milli:10000,minimum_milli:2000,value_cents:5000,version:1},{id:'salt',name:'Sal',normalized_name:'sal',category_id:'grocery',unit:'kg',quantity_milli:0,minimum_milli:1000,value_cents:0,version:1}],presets:[],movements:[],documents:[],serverTime:Date.now()};
   setup(data);
   globalThis.fetch = async (url, init = {}) => {
+    if(init.method==='POST')writes.push({url,body:JSON.parse(init.body)});
     let body;
     if (url === '/api/session') body = {status:'active',user:{id:'staff-test',userId:'test-identity',email:'test@example.invalid',name:'Equipe teste',role,owner:role==='admin'}};
     else if (url === '/api/restaurant') {
@@ -67,7 +70,13 @@ async function app(role = 'waiter', width = 390, setup = () => {}) {
     } else if(url==='/api/kitchen') {
       if(init.method==='POST')posts.push(JSON.parse(init.body));
       body={orders:data.orders.map(o=>({...o,table_label:'01',seat:1,waiter:'Equipe teste'})),operationStatus:'open',callPending:posts.length>0,serverTime:Date.now()};
-    } else if(url==='/api/inventory') body={categories:[],items:[],presets:[],movements:[],documents:[],serverTime:Date.now()};
+    } else if(url==='/api/inventory') {
+      if(init.method==='POST')throw new Error('O teste não deve movimentar estoque.');
+      body=inventory;
+    } else if(url==='/api/day-closing') {
+      if(init.method==='POST')throw new Error('O teste não deve finalizar o expediente.');
+      body={context:{day:{id:'test-day',label:'2026-12-02',sequence:1,opened_at:Date.now()-3600000,closed_at:null,status:'open',opened_by:'staff-test',closed_by:null},revision:1,now:Date.now(),state:data,items:inventory.items,movements:[],categories:inventory.categories,staff:[{id:'staff-test',name:'Equipe teste'}]},history:[],report:null,previousNotes:''};
+    }
     else throw new Error('API não prevista no teste: '+url);
     return new Response(JSON.stringify(body), {status:200,headers:{'Content-Type':'application/json'}});
   };
@@ -78,7 +87,7 @@ async function app(role = 'waiter', width = 390, setup = () => {}) {
   const input=async(el,value)=>{await React.act(async()=>{const proto=el.tagName==='TEXTAREA'?window.HTMLTextAreaElement.prototype:window.HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,'value').set.call(el,value);el.dispatchEvent(new window.Event('input',{bubbles:true}));await tick();});};
   const select=async(el,value)=>{await React.act(async()=>{el.value=value;el.dispatchEvent(new window.Event('change',{bubbles:true}));await tick();});};
   const close=async()=>{await React.act(async()=>{root.unmount();await tick();});dom.window.close();};
-  return {data,posts,options,button,click,input,select,close};
+  return {data,inventory,posts,writes,options,button,click,input,select,close};
 }
 
 async function check(name, run) { await run();count++;console.log('PASS '+name); }
@@ -192,6 +201,84 @@ await check('Pedido retirado durante a leitura é identificado sem atribuir entr
   assert.match(document.querySelector('.kitchen-read-dialog').textContent,/saiu da fila/);
   assert.equal(document.querySelector('.kitchen-read-dialog .kitchen-read-items'),null);
   assert.equal(a.posts.length,0);await a.close();
+});
+
+
+async function openManagement(a, name) {
+  await a.click(a.button('Mais',document.querySelector('.mobile-nav')));
+  await a.click(a.button(name,document.querySelector('.management-links')));
+}
+async function openClosing(a) {
+  await openManagement(a,'Admin');
+  await a.click(a.button('Finalizar dia',document.querySelector('.management-intro')));
+}
+const consumedOrder=status=>({id:'o-closing',number:1,account_id:'a1',status,notes:'',created_at:Date.now()-1000,updated_at:Date.now(),version:1,items:[{id:1,product_id:'p1',name:'Filé de frango',quantity:1,price:2500}]});
+
+await check('Estoque móvel mostra saldo e ações nomeadas; entrada e predefinição abrem conferência sem mudar saldo',async()=>{
+  const a=await app('admin');await openManagement(a,'Estoque');
+  assert.equal(document.querySelectorAll('.stock-mobile-card').length,2);
+  assert.equal(document.querySelector('.stock-table'),null);
+  assert.match(document.querySelector('[aria-label="Estoque de Arroz"] .stock-mobile-balance').textContent,/10 kg/);
+  assert.equal(document.querySelector('[aria-label="Registrar baixa de Sal"]').disabled,true);
+  await a.click(document.querySelector('[aria-label="Adicionar estoque de Arroz"]'));
+  assert.ok(document.querySelector('[role="dialog"]'));
+  assert.equal(document.querySelector('[role="dialog"] select').value,'rice');
+  await a.click(document.querySelector('[role="dialog"] [aria-label="Fechar"]'));
+  await a.click(document.querySelector('[aria-label="Criar predefinição de Arroz"]'));
+  assert.ok(document.querySelector('[role="dialog"]'));
+  assert.equal(a.inventory.items[0].quantity_milli,10000);
+  assert.equal(a.writes.length,0);await a.close();
+});
+
+await check('Fechamento não avança com pedido pendente nem resolve entrega automaticamente',async()=>{
+  const a=await app('admin',390,data=>{data.orders=[consumedOrder('pending')];});
+  await openClosing(a);
+  assert.equal(a.button('Continuar para o caixa').disabled,true);
+  assert.equal(a.button('Revisão',document.querySelector('.closing-step-navigation')).disabled,true);
+  assert.match(document.querySelector('.closing-step-help').textContent,/pendentes/);
+  assert.equal(a.data.orders[0].status,'pending');assert.equal(a.writes.length,0);
+  await a.close();
+});
+
+await check('Fechamento preserva dados entre etapas e exige explicar diferença antes da confirmação final',async()=>{
+  const a=await app('admin',390,data=>{data.orders=[consumedOrder('delivered')];});
+  await openClosing(a);
+  assert.equal(a.button('Continuar para o caixa').disabled,true);
+  await a.select(document.querySelector('.closing-account select'),'Pix');
+  await a.click(a.button('Continuar para o caixa'));
+  assert.equal(document.querySelector('.closing-account-card').hidden,true);
+  const field=text=>Array.from(document.querySelectorAll('label.field')).find(l=>l.textContent.includes(text));
+  await a.input(field('Dinheiro contado no fim').querySelector('input'),'1,00');
+  assert.equal(a.button('Continuar para revisão').disabled,true);
+  await a.input(field('Observações do caixa').querySelector('textarea'),'Diferença conferida no caixa');
+  await a.click(a.button('Continuar para revisão'));
+  await a.input(document.querySelector('[aria-label="Anotações para o próximo dia"]'),'Conferir a compra de arroz');
+  const finalize=()=>a.button('Finalizar dia',document.querySelector('.closing-confirm-bar'));
+  assert.equal(finalize().disabled,true);
+  await a.click(document.querySelector('.closing-confirm-bar input'));
+  assert.equal(finalize().disabled,false);
+  await a.click(a.button('Voltar',document.querySelector('.closing-step-actions')));
+  assert.equal(field('Dinheiro contado no fim').querySelector('input').value,'1,00');
+  assert.equal(field('Observações do caixa').querySelector('textarea').value,'Diferença conferida no caixa');
+  await a.click(a.button('Continuar para revisão'));
+  assert.equal(document.querySelector('[aria-label="Anotações para o próximo dia"]').value,'Conferir a compra de arroz');
+  await a.click(finalize());
+  assert.ok(document.querySelector('[role="dialog"][aria-label="Encerrar este expediente?"]'));
+  assert.equal(a.writes.length,0);await a.close();
+});
+
+await check('Monitor mantém tabela de estoque e fechamento completo sem passos ocultos',async()=>{
+  const a=await app('admin',1440);
+  const desktopNav=document.querySelector('.sidebar nav');
+  await a.click(a.button('Estoque',desktopNav));
+  assert.ok(document.querySelector('.stock-table'));
+  assert.equal(document.querySelector('.stock-mobile-list'),null);
+  await a.click(a.button('Admin',desktopNav));
+  await a.click(a.button('Finalizar dia',document.querySelector('.management-intro')));
+  assert.equal(document.querySelector('.closing-step-navigation'),null);
+  assert.equal(document.querySelector('.closing-account-card').hidden,false);
+  assert.equal(document.querySelector('.closing-confirm-bar').hidden,false);
+  await a.close();
 });
 
 initialDom.window.close();

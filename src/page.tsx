@@ -235,12 +235,12 @@ function Operation({user,onAccessChanged}:{user:StaffUser;onAccessChanged:()=>Pr
     queue: ['Cozinha.', 'Veja os pedidos e chame o garçom quando precisar.'],
     salon: ['Mesas', 'Cada mesa no seu ritmo. Cada cliente com a sua conta.'],
     service: ['Entregas', 'Confira a mesa, retire na cozinha e registre a entrega ao cliente.'],
-    access: ['Sua equipe, suas responsabilidades.', 'Acessos por pessoa e conexão do botão da cozinha.'],
+    access: ['Equipe e acessos', 'Acessos por pessoa e conexão do botão da cozinha.'],
     accounts: ['Comandas', 'Consumo individual, mesmo quando a mesa é compartilhada.'],
-    menu: ['O que a casa tem de melhor.', isAdmin?'Consulte o cardápio e ajuste a disponibilidade dos produtos.':'Consulte os produtos e os preços para anotar o pedido.'],
-    admin: ['A casa, do seu jeito.', 'Cardápio, pedidos e alterações. Tudo sob controle.'],
-    reports: ['Seu movimento, em números.', 'Pedidos, produtos e recebimentos para decidir com clareza.'],
-    stock: ['Da compra à cozinha.', 'Seus insumos organizados, do mercado à próxima receita.'],
+    menu: ['Cardápio', isAdmin?'Consulte o cardápio e ajuste a disponibilidade dos produtos.':'Consulte os produtos e os preços para anotar o pedido.'],
+    admin: ['Administração', 'Cardápio, pedidos e alterações. Tudo sob controle.'],
+    reports: ['Relatórios', 'Pedidos, produtos e recebimentos para decidir com clareza.'],
+    stock: ['Estoque', 'Seus insumos organizados, do mercado à próxima receita.'],
   };
   const dayClosed=state.operationStatus==='closed';
   const disabled = busy || !online || (dayClosed&&['salon','service','accounts','menu'].includes(view));

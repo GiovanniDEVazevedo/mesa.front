@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 const moduleFrom = file => import('data:text/javascript;base64,' + Buffer.from(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText).toString('base64'));
 const { viewsFor, mobileViewsFor, canNavigate } = await moduleFrom('src/navigation-model.ts');
 const { catalogProducts, needsDraftTransfer, canSubmitOrder, writeIsUnconfirmed, pickupCount, isRestaurantState } = await moduleFrom('src/order-model.ts');
+const { closingStepIssue, canVisitClosingStep } = await moduleFrom('src/closing-steps.ts');
 let count = 0;
 function check(name, test) { test(); count++; console.log('PASS ' + name); }
 
@@ -62,4 +63,23 @@ check('Resumo de retirada inclui os pedidos da fila sem exigir marcar preparo ou
   const orders = ['pending','preparing','ready','collected','delivered','canceled'].map(status=>({status}));
   assert.equal(pickupCount(orders),3);
 });
-console.log('\n' + count + ' cenários de navegação e pedidos aprovados.');
+const closingOk = {unresolved:0,unassigned:0,openingValid:true,countedValid:true,adjustmentsValid:true,expectedNonnegative:true,differenceExplained:true};
+check('Fechamento exige resolver pedidos e conferir recebimentos antes de avançar', () => {
+  assert.match(closingStepIssue(0,{...closingOk,unresolved:1}),/pendentes/);
+  assert.match(closingStepIssue(0,{...closingOk,unassigned:1}),/recebimento/);
+  assert.equal(closingStepIssue(0,closingOk),'');
+});
+check('Caixa incompleto, saídas incoerentes e diferença sem motivo impedem a revisão', () => {
+  for (const key of ['openingValid','countedValid','adjustmentsValid','expectedNonnegative','differenceExplained']) assert.notEqual(closingStepIssue(1,{...closingOk,[key]:false}),'',key);
+  assert.equal(closingStepIssue(1,closingOk),'');
+});
+check('Etapas não podem ser puladas com pendências e permitem voltar para corrigir', () => {
+  assert.equal(canVisitClosingStep(2,0,['Pendência','']),false);
+  assert.equal(canVisitClosingStep(2,1,['','Falta contagem']),false);
+  assert.equal(canVisitClosingStep(1,0,['','Falta contagem']),true);
+  assert.equal(canVisitClosingStep(0,2,['Pendência','']),true);
+  assert.equal(canVisitClosingStep(2,0,['','']),true);
+  for(const next of [-1,3,NaN])assert.equal(canVisitClosingStep(next,0,['','']),false);
+  assert.equal(canVisitClosingStep(2,0,[]),false);
+});
+console.log('\n' + count + ' cenários de navegação, pedidos e fechamento aprovados.');

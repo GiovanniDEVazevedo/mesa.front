@@ -12,7 +12,7 @@ credenciais, o banco e as configurações da hospedagem não fazem parte desta m
 | 2 | Mesas e navegação | Detalhes da mesa abrem imediatamente no celular; navegação respeita o perfil e evita rolagem horizontal no menu principal. | Implementada; validação visual pendente |
 | 3 | Pedidos e comunicação | Busca no catálogo, identificação permanente da comanda, revisão acessível, troca de rascunho explícita e erros distinguíveis de sucesso. | Implementada; validação visual pendente |
 | 4 | Cozinha | Dois pedidos por página no celular e quatro no monitor, leitura ampliada, somente consulta e chamada geral do garçom. | Implementada; validação visual pendente |
-| 5 | Estoque e fechamento | Lista de estoque adequada ao celular e fechamento dividido em etapas, preservando as conferências. | Pendente |
+| 5 | Estoque e fechamento | Lista de estoque adequada ao celular e fechamento dividido em etapas, preservando as conferências. | Implementada; validação visual pendente |
 
 ## Verificação
 
@@ -77,3 +77,34 @@ Telas baixas podem rolar para preservar o tamanho dos cartões.
 
 Parte 4 verificada: build aprovado; 10 cenários de modelos mobile, 7 da
 cozinha e 9 funcionais em DOM simulado aprovados.
+
+Parte 3 publicada: CI e Workers Builds concluídos com sucesso.
+Parte 4 publicada: CI e Workers Builds concluídos com sucesso.
+
+Parte 5: estoque em cartões no celular, com saldo, mínimo, ações nomeadas e
+custos expansíveis. Tabela preservada no monitor. Entrada e predefinição abrem
+conferência; abrir essas telas não movimenta o saldo.
+
+Fechamento em Contas, Caixa e Revisão no celular. Pedidos pendentes,
+recebimentos não conferidos, valores inválidos e diferenças sem explicação
+bloqueiam o avanço. Os valores e as anotações permanecem ao voltar entre etapas.
+A conferência e a confirmação final foram preservadas. No monitor, o formulário
+completo continua disponível. Resumos continuam acessíveis em painéis expansíveis.
+
+Validação final local: build TypeScript/Vite aprovado; 13 cenários dos modelos
+mobile, 13 funcionais em DOM simulado e 7 de fila/permissões aprovados (33 no total).
+Nenhuma operação de teste foi enviada ao restaurante real.
+
+## Conferência pendente em aparelhos reais
+
+1. Em 320/360/390/412 px, conferir ausência de rolagem horizontal da página,
+   áreas de toque, texto ampliado e navegação inferior.
+2. Garçom: abrir mesa com oito assentos, lançar pedido, voltar do resumo,
+   trocar cliente com rascunho e retomar após interrupção.
+3. Confirmar que o teclado não cobre observações nem os controles de revisão.
+4. Cozinha: ler pedido de oito itens e observações longas; abrir leitura completa,
+   navegar páginas e testar a chamada geral, incluindo conexão interrompida.
+5. Admin: abrir entradas/predefinições e conferir saldo; percorrer fechamento,
+   voltar etapas, explicar diferença e revisar a confirmação final.
+6. Conferir também Android e iPhone, celular baixo e monitor. Os testes em DOM
+   simulado aprovam comportamento, sem certificar dimensões, teclado ou aparência.
