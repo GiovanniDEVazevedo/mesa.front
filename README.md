@@ -57,3 +57,10 @@ A fila atualiza a cada três segundos e mostra mesa, assento, itens, observaçõ
 ## Limites do piloto
 
 Pagamentos são registros manuais. Ingredientes são baixados manualmente no estoque. Não há operação offline nem emissão fiscal. QR Code de notas permanece pausado; XML e entrada manual estão disponíveis. O banco de dados e os segredos de produção não fazem parte deste repositório.
+
+## Melhorias de uso no celular
+
+Plano e critérios: [docs/plano-ux-mobile.md](docs/plano-ux-mobile.md).
+
+Testes dos modelos de navegação e pedidos: `node tests/mobile-models.mjs`.
+Os testes não substituem a conferência de layout em aparelhos reais.

@@ -9,7 +9,7 @@ credenciais, o banco e as configurações da hospedagem não fazem parte desta m
 | Parte | Entrega | Critério de conclusão | Situação |
 | --- | --- | --- | --- |
 | 1 | Toque e legibilidade | Controles frequentes com área de 44–48 px, campos legíveis e contraste das observações corrigido. | Implementada; validação visual pendente |
-| 2 | Mesas e navegação | Detalhes da mesa abrem imediatamente no celular; navegação respeita o perfil e evita rolagem horizontal no menu principal. | Pendente |
+| 2 | Mesas e navegação | Detalhes da mesa abrem imediatamente no celular; navegação respeita o perfil e evita rolagem horizontal no menu principal. | Implementada; validação visual pendente |
 | 3 | Pedidos e comunicação | Busca no catálogo, identificação permanente da comanda, revisão acessível, troca de rascunho explícita e erros distinguíveis de sucesso. | Pendente |
 | 4 | Cozinha | Dois pedidos por página no celular e quatro no monitor, leitura ampliada, somente consulta e chamada geral do garçom. | Pendente |
 | 5 | Estoque e fechamento | Lista de estoque adequada ao celular e fechamento dividido em etapas, preservando as conferências. | Pendente |
@@ -44,3 +44,9 @@ Limitação do ambiente: o executável do navegador não está disponível; o do
 foi recusado pela rede e a prévia local também ficou inacessível no navegador remoto.
 Não houve aprovação visual de larguras de tela nem teste em aparelho real.
 As verificações de navegador listadas acima permanecem pendentes.
+
+Parte 1 publicada: checks de CI e Workers Builds concluídos com sucesso.
+
+Parte 2: painel imediato da mesa no celular, seleção de assentos em linhas grandes,
+resumo recolhível e barra do administrador com quatro destinos. Perfis mantidos.
+Build aprovado; 4 cenários de navegação e 7 cenários da cozinha aprovados.

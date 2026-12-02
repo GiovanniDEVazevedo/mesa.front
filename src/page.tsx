@@ -7,6 +7,8 @@ import { StockPanel } from './inventory';
 import { AccessScreen, AccessPanel, DeliveriesPanel } from './operation-panels';
 import { roleLabels, type Session, type StaffUser } from './access-model';
 import { KitchenQueue } from './kitchen-queue';
+import { useCompact } from './use-compact';
+import { viewsFor, mobileViewsFor, canNavigate, type View } from './navigation-model';
 import {
   LayoutGrid, ChefHat, ReceiptText, BookOpen, Bell, Plus, ChevronRight, Search, Users, Clock,
   Check, Armchair, ArrowRight, X, Minus, Send, WifiOff, RefreshCw, Volume2, VolumeX,
@@ -15,8 +17,7 @@ import {
 } from 'lucide-react';
 import { type State, type Table, type Account, type Order, type Product, money, accountTotal, orderTotal, labels } from './model';
 
-type View = 'queue' | 'salon' | 'accounts' | 'menu' | 'admin' | 'reports' | 'stock' | 'service' | 'access';
-type Modal = { kind: 'guest'; tableId: string; seat: number } | { kind: 'order' } | { kind: 'account'; id: string } | { kind: 'pay'; id: string } | { kind: 'calls' } | { kind: 'help' } | { kind: 'table' } | null;
+type Modal = { kind: 'guest'; tableId: string; seat: number } | { kind: 'order' } | { kind: 'account'; id: string } | { kind: 'pay'; id: string } | { kind: 'calls' } | { kind: 'help' } | { kind: 'table' } | { kind: 'table-detail' } | null;
 type Line = { productId: string; quantity: number };
 type ApiResponse = State & { error?: string; result?: { id?: string } };
 const nav = [
@@ -46,6 +47,8 @@ export default function Home() {
   return <Operation key={session.user.id+session.user.role} user={session.user} onAccessChanged={refreshSession}/>;
 }
 function Operation({user,onAccessChanged}:{user:StaffUser;onAccessChanged:()=>Promise<void>}) {
+  const compact = useCompact();
+  const [summaryExpanded,setSummaryExpanded] = useState(false);
   const [state, setState] = useState<State>(empty);
   const [loaded, setLoaded] = useState(false);
   const [view, setView] = useState<View>(()=>user.role==='kitchen'?'queue':'salon');
@@ -53,7 +56,8 @@ function Operation({user,onAccessChanged}:{user:StaffUser;onAccessChanged:()=>Pr
   const person=user.name;
   const isAdmin=user.role==='admin';
   const isKitchen=user.role==='kitchen';
-  const allowedNav=nav.filter(n=>isAdmin||(isKitchen?n.id==='queue':['salon','service','accounts','menu'].includes(n.id)));
+  const allowedNav=nav.filter(n=>viewsFor(user.role).includes(n.id));
+  const mobileNav=[...allowedNav,{id:'more' as View,name:'Mais',icon:LayoutGrid}].filter(n=>mobileViewsFor(user.role).includes(n.id));
   const waiters=Array.from(new Set([person,...(state.staffNames||[]),...state.accounts.map(a=>a.waiter)]));
   const draftKey='mesa-draft-v2:'+user.id;
   const [modal, setModal] = useState<Modal>(null);
@@ -133,6 +137,8 @@ function Operation({user,onAccessChanged}:{user:StaffUser;onAccessChanged:()=>Pr
     if (fresh && fresh.length) { notify('Novo chamado da operação. Confira os avisos.'); if (sound) beep(); }
   }, [state.calls, loaded, person, sound, beep, notify]);
   const close = useCallback(() => { if (!busyRef.current) setModal(null); }, []);
+  useEffect(()=>{if(!compact)setModal(current=>current?.kind==='table-detail'?null:current);},[compact]);
+  const selectTable = (id:string) => { setTableId(id); if(compact)setModal({kind:'table-detail'}); };
   const mutate = async (body: Record<string, unknown>, message?: string): Promise<any> => {
     if (busyRef.current) return null;
     busyRef.current = true; setBusy(true);
@@ -184,11 +190,12 @@ function Operation({user,onAccessChanged}:{user:StaffUser;onAccessChanged:()=>Pr
     } else setSound(false);
   };
   const pageTitles: Record<View, [string,string]> = {
+    more: ['Gestão', 'Escolha a área que deseja consultar.'],
     queue: ['Cozinha.', 'Veja os pedidos e chame o garçom quando precisar.'],
-    salon: ['Seu salão, em sintonia.', 'Cada mesa no seu ritmo. Cada cliente com a sua conta.'],
-    service: ['Cada prato, no lugar certo.', 'Confira a mesa, retire na cozinha e registre a entrega ao cliente.'],
+    salon: ['Mesas', 'Cada mesa no seu ritmo. Cada cliente com a sua conta.'],
+    service: ['Entregas', 'Confira a mesa, retire na cozinha e registre a entrega ao cliente.'],
     access: ['Sua equipe, suas responsabilidades.', 'Acessos por pessoa e conexão do botão da cozinha.'],
-    accounts: ['Cada cliente, sua comanda.', 'Consumo individual, mesmo quando a mesa é compartilhada.'],
+    accounts: ['Comandas', 'Consumo individual, mesmo quando a mesa é compartilhada.'],
     menu: ['O que a casa tem de melhor.', isAdmin?'Consulte o cardápio e ajuste a disponibilidade dos produtos.':'Consulte os produtos e os preços para anotar o pedido.'],
     admin: ['A casa, do seu jeito.', 'Cardápio, pedidos e alterações. Tudo sob controle.'],
     reports: ['Seu movimento, em números.', 'Pedidos, produtos e recebimentos para decidir com clareza.'],
@@ -196,9 +203,22 @@ function Operation({user,onAccessChanged}:{user:StaffUser;onAccessChanged:()=>Pr
   };
   const dayClosed=state.operationStatus==='closed';
   const disabled = busy || !online || (dayClosed&&['salon','service','accounts','menu'].includes(view));
-  const navigate = (next: View) => { if(!allowedNav.some(item=>item.id===next))return; setView(next); setSearch(''); window.scrollTo({top:0,behavior:'auto'}); };
+  const navigate = (next: View) => { if(!canNavigate(user.role,next))return; setView(next); setSearch(''); window.scrollTo({top:0,behavior:'auto'}); };
 
-  return <div className={'app-shell'+(view==='queue'?' queue-view':'')}>
+  const tablePanel = selectedTable && <aside className="table-panel"><div className="detail-header"><div><span className="eyebrow">VISÃO DA MESA</span><h2>Mesa {selectedTable.label}</h2><p>{selectedTable.area} <span>·</span> {selectedTable.seats} lugares</p></div><span className="detail-table-icon"><Armchair size={25} strokeWidth={1.4} /></span></div>
+            <div className="capacity-meter"><div><span>{tableAccounts.length} ocupados</span><strong>{selectedTable.seats-tableAccounts.length} livres</strong></div><div className="capacity-track">{Array.from({ length: selectedTable.seats },(_,i) => <span key={i} className={i < tableAccounts.length ? 'filled' : ''} />)}</div></div>
+            <div className="panel-section-title"><h3>Contas desta mesa</h3><span>{tableAccounts.length} abertas</span></div>
+            <div className="seat-list">{Array.from({ length: selectedTable.seats },(_,i) => {
+              const account = tableAccounts.find(a => a.seat === i+1);
+              const ready = account && state.orders.some(o => o.account_id === account.id && o.status === 'ready');
+              return <button key={i} className={'seat-person ' + (!account ? 'seat-person-free' : '')} disabled={disabled} onClick={() => setModal(account ? { kind: 'account', id: account.id } : { kind: 'guest', tableId: selectedTable.id, seat: i+1 })}><span className={'seat-avatar ' + (!account ? 'empty-avatar' : '')}>{account ? initials(account.name) : <Plus size={15} />}</span><span><strong>{account?.name || 'Assento livre'}</strong><small>Assento {String(i+1).padStart(2,'0')}{ready && <span className="ready-dot"> · Pronto para servir</span>}</small></span><span className="seat-person-value">{account ? money(accountTotal(state,account.id)) : 'Adicionar'}<ChevronRight size={14} /></span></button>;
+            })}</div>
+            <div className="individual-note"><ReceiptText size={17} /><p>Cada assento tem uma comanda.<br /><strong>Mesma mesa, contas separadas.</strong></p></div>
+            <div className="table-summary"><span>Total da mesa</span><strong>{money(tableAccounts.reduce((s,a) => s+accountTotal(state,a.id),0))}</strong></div>
+            <button className="btn primary full" disabled={disabled} onClick={() => startOrder(tableAccounts.length===1?tableAccounts[0].id:undefined)}><Plus size={17} />{tableAccounts.length ? 'Fazer pedido nesta mesa' : 'Adicionar primeiro cliente'}</button>
+          </aside>;
+
+  return <div className={'app-shell'+(view==='queue'?' queue-view':'')+(isKitchen?' kitchen-only':'')}>
     <aside className="sidebar">
       <a className="brand" href="/" aria-label="mesa, início"><span className="brand-symbol"><UtensilsCrossed size={23} /></span>mesa<span className="brand-point">.</span></a>
       <div className="restaurant"><span className="restaurant-icon"><Flame size={20} /></span><div><strong>Seu restaurante</strong><span>Ambiente de validação</span></div><ChevronRight size={16} /></div>
@@ -209,23 +229,24 @@ function Operation({user,onAccessChanged}:{user:StaffUser;onAccessChanged:()=>Pr
     </aside>
 
     <main className="main">
-      <header className="topbar"><div className="breadcrumb">Operação <ChevronRight size={13} /><strong>{nav.find(n => n.id === view)?.name}</strong></div><div className="topbar-right"><span className="demo-label">OPERAÇÃO MESA</span>{view!=='queue'&&<><button className={'sound-btn icon-btn ' + (sound ? 'sound-on' : '')} onClick={toggleSound} aria-label={sound ? 'Desativar aviso sonoro' : 'Ativar aviso sonoro'} title="Aviso sonoro neste dispositivo">{sound ? <Volume2 size={19} /> : <VolumeX size={19} />}</button><button className="notification-btn icon-btn" onClick={() => setModal({ kind: 'calls' })} aria-label={'Chamados da cozinha: ' + pendingCalls.length}><Bell size={20} />{pendingCalls.length > 0 && <span className="notification-dot" />}</button><span className="topbar-divider" /></>}<div className="operator-avatar">{initials(person)}</div><div className="operator-label"><span>{roleLabels[user.role]}</span><strong>{person}</strong></div><a className="icon-btn signout-btn" href="/auth/logout" target="_top" aria-label="Sair da conta"><LogOut size={18}/></a></div></header>
+      <header className="topbar"><div className="breadcrumb">Operação <ChevronRight size={13} /><strong>{view==='more'?'Gestão':nav.find(n => n.id === view)?.name}</strong></div><div className="topbar-right"><span className="demo-label">OPERAÇÃO MESA</span>{view!=='queue'&&<><button className={'sound-btn icon-btn ' + (sound ? 'sound-on' : '')} onClick={toggleSound} aria-label={sound ? 'Desativar aviso sonoro' : 'Ativar aviso sonoro'} title="Aviso sonoro neste dispositivo">{sound ? <Volume2 size={19} /> : <VolumeX size={19} />}</button><button className="notification-btn icon-btn" onClick={() => setModal({ kind: 'calls' })} aria-label={'Chamados da cozinha: ' + pendingCalls.length}><Bell size={20} />{pendingCalls.length > 0 && <span className="notification-dot" />}</button><span className="topbar-divider" /></>}<div className="operator-avatar">{initials(person)}</div><div className="operator-label"><span>{roleLabels[user.role]}</span><strong>{person}</strong></div><a className="icon-btn signout-btn" href="/auth/logout" target="_top" aria-label="Sair da conta"><LogOut size={18}/></a></div></header>
 
       <div className="main-content">
         {view!=='queue'&&dayClosed&&<div className="operation-closed-banner"><CalendarCheck size={20}/><div><strong>Expediente finalizado.</strong><span>O administrador pode iniciar um novo expediente em Admin → Fechamento do dia. O relatório anterior permanece salvo.</span></div></div>}
         {view!=='queue'&&!online && <div className="network-banner"><WifiOff size={19} /><div><strong>Não conseguimos confirmar a conexão.</strong><span>Os pedidos só são enviados com confirmação. Seu rascunho fica salvo neste dispositivo.</span></div><button onClick={() => void load()}><RefreshCw size={15} />Reconectar</button></div>}
-        {view!=='queue'&&<div className="page-heading"><div><div className="eyebrow"><span className="live-dot" />{new Date(now).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Sao_Paulo' })}</div><h1>{pageTitles[view][0]}</h1><p>{pageTitles[view][1]}</p></div>{!['admin','reports','stock','access','service','queue'].includes(view) && <button className="btn primary" disabled={!loaded || disabled} onClick={() => startOrder()}><Plus size={19} />Novo pedido{cart.length > 0 && <span className="cart-count">{cart.reduce((s,i) => s+i.quantity,0)}</span>}</button>}</div>}
+        {view!=='queue'&&<div className="page-heading"><div><div className="eyebrow"><span className="live-dot" />{new Date(now).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Sao_Paulo' })}</div><h1>{pageTitles[view][0]}</h1><p>{pageTitles[view][1]}</p></div>{!['admin','reports','stock','access','service','queue','more'].includes(view) && <button className="btn primary" disabled={!loaded || disabled} onClick={() => startOrder()}><Plus size={19} />Novo pedido{cart.length > 0 && <span className="cart-count">{cart.reduce((s,i) => s+i.quantity,0)}</span>}</button>}</div>}
 
         {myCalls.length > 0 && !['admin','reports','stock','access','queue'].includes(view) && <button className="call-banner" onClick={() => setModal({ kind: 'calls' })}><span className="call-banner-icon"><Bell size={18} /></span><span><strong>Você tem um chamado</strong><span>{myCalls[0].reason}{myCalls[0].table_id && ' · Mesa ' + tableLabel(myCalls[0].table_id)}</span></span><span className="call-banner-cta">Ver chamado <ArrowRight size={16} /></span></button>}
 
-        {!['admin','reports','stock','access','service','queue'].includes(view) && <section className="stats" aria-label="Resumo da operação">
+        {!['admin','reports','stock','access','service','queue','more'].includes(view) && <details className="operation-summary" open={!compact||summaryExpanded} onToggle={e=>{if(compact)setSummaryExpanded(e.currentTarget.open);}}><summary><span>Resumo do salão</span><strong>{usedTables} mesas em uso · {activeOrders.length} pedidos</strong></summary><section className="stats" aria-label="Resumo da operação">
           <div className="stat"><div className="stat-label">Mesas em uso<span className="stat-icon orange"><LayoutGrid size={18} /></span></div><strong>{loaded ? usedTables : '—'}<small>/ {state.tables.length || '—'}</small></strong><span className="stat-caption"><span className="tiny-dot green" />{loaded ? state.tables.length-usedTables : '—'} mesas livres</span></div>
           <div className="stat"><div className="stat-label">Clientes no salão<span className="stat-icon blue"><Users size={18} /></span></div><strong>{loaded ? String(active.length).padStart(2,'0') : '—'}<small>pessoas</small></strong><span className="stat-caption">{loaded ? totalSeats-active.length : '—'} assentos disponíveis</span></div>
           <div className="stat"><div className="stat-label">Pedidos em andamento<span className="stat-icon yellow"><ChefHat size={19} /></span></div><strong>{loaded ? String(activeOrders.length).padStart(2,'0') : '—'}<small>pedidos</small></strong><button className="stat-link" onClick={() => navigate('service')}>{readyOrders.length} prontos para servir <ArrowUpRight size={13} /></button></div>
           <div className="stat"><div className="stat-label">Total em aberto<span className="stat-icon green"><ReceiptText size={18} /></span></div><strong className="stat-money">{loaded ? money(openTotal) : '—'}</strong><span className="stat-caption">{active.length} comandas individuais</span></div>
-        </section>}
+        </section></details>}
 
         {view==='queue'?<KitchenQueue notify={notify} onAccessChanged={onAccessChanged} onConnectionChanged={setOnline}/>:!loaded ? <div className="loading-panel"><span className="loader" /><h3>{online ? 'Preparando o salão…' : 'Aguardando conexão'}</h3><p>{online ? 'Conectando mesas, comandas e cozinha.' : 'Use Reconectar para tentar novamente.'}</p></div> : <>
+          {view==='more'&&isAdmin&&<nav className="management-links" aria-label="Áreas de gestão">{allowedNav.filter(n=>!['salon','service','accounts'].includes(n.id)).map(n=><button key={n.id} onClick={()=>navigate(n.id)}><n.icon size={24}/><span>{n.name}</span><ChevronRight size={20}/></button>)}</nav>}
           {view === 'admin' && <AdminPanel state={state} disabled={disabled} mutate={mutate} onAccount={id => setModal({kind:'account',id})} onReports={() => navigate('reports')} onOperationChanged={()=>void load()} />}
           {view === 'reports' && <ReportsPanel state={state} now={now} />}
           {view === 'stock' && <StockPanel />}
@@ -241,27 +262,16 @@ function Operation({user,onAccessChanged}:{user:StaffUser;onAccessChanged:()=>Pr
                 const account = people.find(a => a.seat === seat);
                 return <button key={seat} className={'seat ' + (account ? 'occupied' : 'free')} title={'Assento ' + seat + (account ? ' · ' + account.name : ' · Livre')} aria-label={'Mesa ' + table.label + ', assento ' + seat + (account ? ', ' + account.name : ', livre')} disabled={disabled} onClick={e => { e.stopPropagation(); setTableId(table.id); setModal(account ? { kind: 'account', id: account.id } : { kind: 'guest', tableId: table.id, seat }); }}>{seat}</button>;
               };
-              return <article key={table.id} className={'table-card ' + (table.id === selectedTable?.id ? 'table-selected' : '')} onClick={() => setTableId(table.id)}>
-                <div className="table-card-head"><span className={'occupancy-label ' + (count ? 'in-use' : 'is-free')}><i />{full ? 'Completa' : count ? 'Em uso' : 'Livre'}</span><button className="table-detail-btn" aria-label={'Selecionar mesa ' + table.label} onClick={() => setTableId(table.id)}><ArrowUpRight size={15} /></button></div>
-                <div className="table-plan"><div className="seat-row">{Array.from({ length: top },(_,i) => chair(i+1))}</div><button className="table-surface" onClick={() => setTableId(table.id)} aria-label={'Detalhes da mesa ' + table.label}><span>MESA</span><strong>{table.label}</strong>{count > 1 && <span className="table-shared"><Users size={10} />Compartilhada</span>}</button><div className="seat-row bottom-seats">{Array.from({ length: table.seats-top },(_,i) => chair(top+i+1))}</div></div>
+              return <article key={table.id} className={'table-card ' + (table.id === selectedTable?.id ? 'table-selected' : '')} onClick={() => selectTable(table.id)}>
+                <div className="table-card-head"><span className={'occupancy-label ' + (count ? 'in-use' : 'is-free')}><i />{full ? 'Completa' : count ? 'Em uso' : 'Livre'}</span><button className="table-detail-btn" aria-label={'Selecionar mesa ' + table.label} onClick={() => selectTable(table.id)}><ArrowUpRight size={15} /></button></div>
+                <div className="table-plan"><div className="seat-row">{Array.from({ length: top },(_,i) => chair(i+1))}</div><button className="table-surface" onClick={() => selectTable(table.id)} aria-label={'Detalhes da mesa ' + table.label}><span>MESA</span><strong>{table.label}</strong>{count > 1 && <span className="table-shared"><Users size={10} />Compartilhada</span>}</button><div className="seat-row bottom-seats">{Array.from({ length: table.seats-top },(_,i) => chair(top+i+1))}</div></div>
                 <div className="table-card-foot"><span><Users size={13} />{count}/{table.seats} lugares</span><strong>{count ? money(amount) : <span className="available-caption">Disponível</span>}</strong></div>
               </article>;
             })}{isAdmin&&<button className="new-table" disabled={disabled} onClick={() => setModal({ kind: 'table' })}><span><Plus size={22} /></span><strong>Adicionar mesa</strong><small>Organize seu espaço</small></button>}</div>
             {displayTables.length === 0 && <div className="empty-state"><Search size={28} /><h3>Nenhuma mesa encontrada</h3><p>Experimente outro filtro ou nome de cliente.</p></div>}
             <div className="floor-foot"><MapPin size={14} /><span>{totalSeats} assentos em {state.tables.length} mesas</span><span className="sync-note"><span className={online ? 'live-dot' : 'offline-dot'} />{online ? 'Sincronização a cada 3 s' : 'Sem conexão'}</span></div>
           </div>
-          {selectedTable && <aside className="table-panel"><div className="detail-header"><div><span className="eyebrow">VISÃO DA MESA</span><h2>Mesa {selectedTable.label}</h2><p>{selectedTable.area} <span>·</span> {selectedTable.seats} lugares</p></div><span className="detail-table-icon"><Armchair size={25} strokeWidth={1.4} /></span></div>
-            <div className="capacity-meter"><div><span>{tableAccounts.length} ocupados</span><strong>{selectedTable.seats-tableAccounts.length} livres</strong></div><div className="capacity-track">{Array.from({ length: selectedTable.seats },(_,i) => <span key={i} className={i < tableAccounts.length ? 'filled' : ''} />)}</div></div>
-            <div className="panel-section-title"><h3>Contas desta mesa</h3><span>{tableAccounts.length} abertas</span></div>
-            <div className="seat-list">{Array.from({ length: selectedTable.seats },(_,i) => {
-              const account = tableAccounts.find(a => a.seat === i+1);
-              const ready = account && state.orders.some(o => o.account_id === account.id && o.status === 'ready');
-              return <button key={i} className={'seat-person ' + (!account ? 'seat-person-free' : '')} disabled={disabled} onClick={() => setModal(account ? { kind: 'account', id: account.id } : { kind: 'guest', tableId: selectedTable.id, seat: i+1 })}><span className={'seat-avatar ' + (!account ? 'empty-avatar' : '')}>{account ? initials(account.name) : <Plus size={15} />}</span><span><strong>{account?.name || 'Assento livre'}</strong><small>Assento {String(i+1).padStart(2,'0')}{ready && <span className="ready-dot"> · Pronto para servir</span>}</small></span><span className="seat-person-value">{account ? money(accountTotal(state,account.id)) : 'Adicionar'}<ChevronRight size={14} /></span></button>;
-            })}</div>
-            <div className="individual-note"><ReceiptText size={17} /><p>Cada assento tem uma comanda.<br /><strong>Mesma mesa, contas separadas.</strong></p></div>
-            <div className="table-summary"><span>Total da mesa</span><strong>{money(tableAccounts.reduce((s,a) => s+accountTotal(state,a.id),0))}</strong></div>
-            <button className="btn primary full" disabled={disabled} onClick={() => startOrder(tableAccounts[0]?.id)}><Plus size={17} />{tableAccounts.length ? 'Fazer pedido nesta mesa' : 'Adicionar primeiro cliente'}</button>
-          </aside>}
+          {!compact && tablePanel}
           </section>}
 
                     {view==='service'&&<DeliveriesPanel state={state} user={user} disabled={disabled} mutate={mutate}/>}
@@ -277,7 +287,8 @@ function Operation({user,onAccessChanged}:{user:StaffUser;onAccessChanged:()=>Pr
         <footer className="main-footer"><span className="footer-brand">mesa.</span><span>Mais conexão. Menos idas e vindas.</span><span className="footer-right">Salão & cozinha, juntos.</span></footer>
       </div>
     </main>
-    <nav className="mobile-nav" aria-label="Navegação móvel">{allowedNav.map(n => <button key={n.id} className={view === n.id ? 'active' : ''} onClick={() => navigate(n.id)}><n.icon size={21} /><span>{n.id === 'salon' ? 'Salão' : n.name}</span></button>)}</nav>
+    {!isKitchen&&<nav className="mobile-nav" aria-label="Navegação móvel">{mobileNav.map(n => <button key={n.id} className={view===n.id||(n.id==='more'&&!['salon','service','accounts'].includes(view))?'active':''} aria-current={view===n.id||(n.id==='more'&&!['salon','service','accounts'].includes(view))?'page':undefined} onClick={() => navigate(n.id)}><n.icon size={21} /><span>{n.id==='salon'?'Salão':n.name}</span></button>)}</nav>}
+    {compact&&modal?.kind==='table-detail'&&selectedTable&&<Dialog className="table-details-dialog" title={'Mesa '+selectedTable.label} eyebrow="CLIENTES E ASSENTOS" onClose={close}>{tablePanel}</Dialog>}
     {toast && <div className="toast" role="status"><CheckCircle2 size={19} /><span>{toast}</span><button onClick={() => setToast('')} aria-label="Dispensar aviso"><X size={16} /></button></div>}
 
     {modal?.kind === 'guest' && <GuestDialog state={state} initial={modal} person={person} waiterOptions={waiters} canAssign={isAdmin} close={close} disabled={disabled} onSave={async data => { const result = await mutate(data,'Cliente adicionado. A comanda individual está aberta.'); if (result) { setTableId(String(data.tableId)); setModal({ kind: 'account', id: result.id }); } }} />}

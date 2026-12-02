@@ -1,4 +1,8 @@
 /* Regras de uso por toque, carregadas após os estilos de cada área. */
+.operation-summary > summary { display: none; }
+.management-links { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.management-links > button { display: flex; align-items: center; gap: 14px; padding: 22px; background: #fff; border: 1px solid #e7e0d1; border-radius: 12px; text-align: left; font-size: 16px; }
+.management-links > button > span { flex: 1; }
 @media (max-width: 760px) {
   body { font-size: 16px; }
   .main-content { padding: 18px 16px calc(90px + env(safe-area-inset-bottom)); }
@@ -72,4 +76,40 @@
   .delivery-filters button { min-height: 44px; font-size: 13px; }
   .toast { font-size: 14px; }
   .toast > button { min-width: 44px; min-height: 44px; padding: 0; }
+  .mobile-nav { overflow: visible; gap: 0; height: auto; min-height: 70px; }
+  .mobile-nav > button { flex: 1 1 0; min-width: 0; max-width: none; padding: 4px 2px; min-height: 48px; }
+  .mobile-nav > button span { font-size: 12px; }
+  .mobile-nav > button svg { width: 22px; height: 22px; }
+  .management-links { grid-template-columns: minmax(0, 1fr); }
+  .page-heading { margin-bottom: 16px; align-items: center; }
+  .page-heading .eyebrow, .page-heading p { display: none; }
+  .page-heading h1 { margin: 0; font-size: 26px; }
+  .page-heading > .btn { margin-top: 0; padding: 12px; }
+  .operation-summary { margin-bottom: 18px; border: 1px solid #e2dbcc; border-radius: 10px; background: #fffefa; }
+  .operation-summary > summary { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; min-height: 56px; cursor: pointer; font-size: 14px; }
+  .operation-summary > summary strong { color: #665d4c; font-size: 12px; font-weight: 400; }
+  .operation-summary .stats { padding: 0 10px 10px; margin: 0; }
+  .salon-layout { grid-template-columns: minmax(0, 1fr); }
+  .table-plan .seat-row { display: none; }
+  .table-detail-btn { width: 44px; height: 44px; min-width: 44px; }
+  .table-plan { margin: 8px 0 12px; }
+  .table-surface { width: 100%; max-width: 130px; min-height: 72px; }
+  .table-card { padding: 8px 10px 0; }
+  .table-card.table-selected { padding: 7.5px 9.5px 0; }
+  .table-card-foot { flex-wrap: wrap; }
+  .new-table { min-height: 180px; }
+  .floor-toolbar { flex-wrap: wrap; }
+  .floor-toolbar .segments { display: flex; width: 100%; }
+  .floor-toolbar .segments button { flex: 1; padding-inline: 6px; }
+  .floor-toolbar .search { width: 100%; }
+  .table-details-dialog .table-panel { position: static; margin: 0; padding: 0; border: 0; background: transparent; }
+  .table-details-dialog .detail-header { display: none; }
+  .table-details-dialog .seat-person { min-height: 64px; }
+  .table-details-dialog .seat-person > span:nth-child(2) { flex: 1; }
+  .table-details-dialog .seat-person strong { white-space: normal; }
+  .table-details-dialog .table-panel > .btn { width: 100%; }
+  .kitchen-only .main-content { padding-bottom: 16px; }
+}
+@media (max-width: 760px) and (min-height: 701px) {
+  .queue-view.kitchen-only .main-content { height: calc(100dvh - 65px); }
 }
