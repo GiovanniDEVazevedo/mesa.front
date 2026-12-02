@@ -7,13 +7,15 @@ import { StockPanel } from './inventory';
 import { AccessScreen, AccessPanel, DeliveriesPanel } from './operation-panels';
 import { roleLabels, type Session, type StaffUser } from './access-model';
 import { KitchenQueue } from './kitchen-queue';
+import { OrderComposer } from './order-composer';
+import { needsDraftTransfer, pickupCount, writeIsUnconfirmed, isRestaurantState } from './order-model';
 import { useCompact } from './use-compact';
 import { viewsFor, mobileViewsFor, canNavigate, type View } from './navigation-model';
 import {
   LayoutGrid, ChefHat, ReceiptText, BookOpen, Bell, Plus, ChevronRight, Search, Users, Clock,
   Check, Armchair, ArrowRight, X, Minus, Send, WifiOff, RefreshCw, Volume2, VolumeX,
   CheckCircle2, CircleDollarSign, Coffee, Salad, Beef, Fish, Soup, GlassWater, Cookie,
-  UtensilsCrossed, Flame, ArrowUpRight, HelpCircle, CreditCard, Banknote, ScanLine, MapPin, ShieldCheck, BarChart3, Pencil, Package, Smartphone, LogOut, CalendarCheck,
+  UtensilsCrossed, Flame, ArrowUpRight, HelpCircle, CreditCard, Banknote, ScanLine, MapPin, ShieldCheck, BarChart3, Pencil, Package, Smartphone, LogOut, CalendarCheck, AlertTriangle,
 } from 'lucide-react';
 import { type State, type Table, type Account, type Order, type Product, money, accountTotal, orderTotal, labels } from './model';
 
@@ -65,7 +67,11 @@ function Operation({user,onAccessChanged}:{user:StaffUser;onAccessChanged:()=>Pr
   const [online, setOnline] = useState(true);
   const [sound, setSound] = useState(false);
   const [now, setNow] = useState(Date.now());
-  const [toast, setToast] = useState('');
+  const [toast, setToast] = useState<{message:string;tone:'success'|'error'|'info'}|null>(null);
+  const [pendingAccount,setPendingAccount] = useState<string|null>(null);
+  const [orderError,setOrderError] = useState('');
+  const [orderUncertain,setOrderUncertain] = useState(false);
+  const [draftStored,setDraftStored] = useState(true);
   const [area, setArea] = useState('Todos os ambientes');
   const [tableFilter, setTableFilter] = useState('Todas');
   const [search, setSearch] = useState('');
@@ -84,11 +90,12 @@ function Operation({user,onAccessChanged}:{user:StaffUser;onAccessChanged:()=>Pr
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const draftId = useRef('');
 
-  const notify = useCallback((message: string) => {
-    setToast(message);
+  const notify = useCallback((message: string,tone:'success'|'error'|'info'='success') => {
+    setToast({message,tone});
     if (toastTimer.current) clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(''), 6000);
+    if(tone!=='error')toastTimer.current = setTimeout(() => setToast(null), 6000);
   }, []);
+  useEffect(()=>()=>{if(toastTimer.current)clearTimeout(toastTimer.current);},[]);
   const beep = useCallback(() => {
     const context = audio.current;
     if (!context || context.state !== 'running') return;
@@ -106,6 +113,7 @@ function Operation({user,onAccessChanged}:{user:StaffUser;onAccessChanged:()=>Pr
       const result = await fetch('/api/restaurant', { cache: 'no-store', signal: AbortSignal.timeout(12000) });
       const data = await result.json() as ApiResponse;
       if (!result.ok) {if(result.status===401||result.status===403)void onAccessChanged();throw new Error(data.error);}
+      if(!isRestaurantState(data))throw new Error('Resposta inválida ao consultar a operação.');
       if (number >= applied.current) { applied.current = number; setState(data); setLoaded(true); setOnline(true); }
     } catch { if (number >= applied.current) setOnline(false); }
     finally { loading.current = false; }
@@ -121,20 +129,25 @@ function Operation({user,onAccessChanged}:{user:StaffUser;onAccessChanged:()=>Pr
   useEffect(() => {
     try {
       const draft = JSON.parse(localStorage.getItem(draftKey) || 'null');
-      if (draft && Array.isArray(draft.cart)) { setCart(draft.cart); setCartAccount(draft.account || ''); setNotes(draft.notes || ''); draftId.current = draft.id || ''; }
+      if (draft && Array.isArray(draft.cart)) { setCart(draft.cart); setCartAccount(draft.account || ''); setNotes(draft.notes || ''); draftId.current = draft.id || ''; setOrderUncertain(Boolean(draft.pending&&draft.id)); if(draft.pending&&draft.id)setOrderError('Um envio anterior ainda precisa de confirmação. Confira ou tente confirmar o mesmo envio.'); }
     } catch { /* A damaged local draft must never prevent access to the operation. */ }
     setDraftReady(true);
   }, [draftKey]);
   useEffect(() => {
     if (!draftReady) return;
-    try { localStorage.setItem(draftKey, JSON.stringify({ cart, account: cartAccount, notes, id: draftId.current })); } catch { /* Server-side records are unaffected by device storage availability. */ }
-  }, [cart, cartAccount, notes, draftReady, draftKey]);
+    try { localStorage.setItem(draftKey, JSON.stringify({ cart, account: cartAccount, notes, id: draftId.current, pending: orderUncertain })); setDraftStored(true); } catch { setDraftStored(false); }
+  }, [cart, cartAccount, notes, draftReady, draftKey, orderUncertain]);
+  useEffect(()=>{
+    if(!loaded||!draftReady||!draftId.current)return;
+    const received=state.orders.find(order=>order.id===draftId.current);
+    if(received){draftId.current='';setCart([]);setNotes('');setOrderUncertain(false);setOrderError('');setPendingAccount(null);setModal(current=>current?.kind==='order'?null:current);notify('Pedido #'+received.number+' confirmado pelo servidor.');}
+  },[state.orders,loaded,draftReady,notify]);
   useEffect(() => {
     if (!loaded) return;
     const pending = state.calls.filter(c => c.status === 'pending');
     const fresh = callsSeen.current && pending.filter(c => !callsSeen.current!.has(c.id) && (c.waiter === person || c.waiter === 'Todos'));
     callsSeen.current = new Set(state.calls.map(c => c.id));
-    if (fresh && fresh.length) { notify('Novo chamado da operação. Confira os avisos.'); if (sound) beep(); }
+    if (fresh && fresh.length) { notify('Novo chamado da operação. Confira os avisos.','info'); if (sound) beep(); }
   }, [state.calls, loaded, person, sound, beep, notify]);
   const close = useCallback(() => { if (!busyRef.current) setModal(null); }, []);
   useEffect(()=>{if(!compact)setModal(current=>current?.kind==='table-detail'?null:current);},[compact]);
@@ -143,14 +156,26 @@ function Operation({user,onAccessChanged}:{user:StaffUser;onAccessChanged:()=>Pr
     if (busyRef.current) return null;
     busyRef.current = true; setBusy(true);
     const number = ++seq.current;
+    let responseStatus:number|undefined;
+    if(body.action==='create-order')setOrderError('');
     try {
       const result = await fetch('/api/restaurant', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(16000) });
+      responseStatus=result.status;
       const data = await result.json() as ApiResponse;
       if (!result.ok) {if(result.status===401||result.status===403)void onAccessChanged();throw new Error(data.error || 'Não foi possível confirmar a operação.');}
+      if(!isRestaurantState(data))throw new Error('O servidor não confirmou os dados. Atualize para conferir.');
       applied.current = number; setState(data); setOnline(true);
       if (message) notify(message);
       return data.result || {};
-    } catch (error) { notify(error instanceof Error && error.name !== 'TimeoutError' ? error.message : 'Sem confirmação do servidor. Seu rascunho foi mantido; tente novamente.'); return null; }
+    } catch (error) {
+      const uncertain=writeIsUnconfirmed(responseStatus);
+      const message=error instanceof Error&&error.name!=='TimeoutError'?error.message:'Sem confirmação do servidor. Seu rascunho foi mantido.';
+      if(body.action==='create-order'){
+        setOrderUncertain(uncertain);
+        setOrderError(uncertain?'Envio sem confirmação. O rascunho foi mantido. Tente confirmar o mesmo envio; os itens ficam protegidos contra alterações até a confirmação.':message);
+      } else notify(message,'error');
+      return null;
+    }
     finally { busyRef.current = false; setBusy(false); void load(); }
   };
   const active = state.accounts.filter(a => a.status === 'open');
@@ -160,7 +185,7 @@ function Operation({user,onAccessChanged}:{user:StaffUser;onAccessChanged:()=>Pr
   const myCalls = pendingCalls.filter(c => c.waiter === person || c.waiter === 'Todos');
   const activeOrders = state.orders.filter(o => ['pending','preparing','ready','collected'].includes(o.status));
   const usedTables = new Set(active.map(a => a.table_id)).size;
-  const readyOrders = state.orders.filter(o => o.status === 'ready');
+  const awaitingPickup = pickupCount(state.orders);
   const openTotal = active.reduce((sum,a) => sum + accountTotal(state,a.id),0);
   const totalSeats = state.tables.reduce((n,t) => n+t.seats,0);
   const displayTables = state.tables.filter(t => {
@@ -169,13 +194,29 @@ function Operation({user,onAccessChanged}:{user:StaffUser;onAccessChanged:()=>Pr
   });
   const tableLabel = (id: string) => state.tables.find(t => t.id === id)?.label || '—';
   const cancelPendingOrder = (order: Order) => mutate({ action: 'order-status', id: order.id, status: 'canceled', version: order.version }, 'Pedido cancelado na fila.');
+  const chooseOrderAccount=(candidate:string)=>{
+    if(busyRef.current||orderUncertain)return;
+    if(needsDraftTransfer(cartAccount,candidate,cart.length,notes)){setPendingAccount(candidate);return;}
+    setCartAccount(candidate);setPendingAccount(null);draftId.current='';setOrderError('');
+  };
   const startOrder = (account?: string) => {
-    const candidate = account || (cart.length && active.some(a => a.id === cartAccount) ? cartAccount : tableAccounts[0]?.id || active[0]?.id || '');
-    if (!candidate) { setModal({ kind: 'guest', tableId: selectedTable?.id || '', seat: 1 }); return; }
-    if (candidate !== cartAccount) draftId.current = '';
-    setCartAccount(candidate); setModal({ kind: 'order' });
+    if(!active.length){setModal({kind:'guest',tableId:selectedTable?.id||'',seat:1});return;}
+    setPendingAccount(null);
+    if(account)chooseOrderAccount(account);
+    else if(!cart.length&&!notes.trim()&&!orderUncertain){setCartAccount('');draftId.current='';}
+    setCategory('Todos');setModal({kind:'order'});
+  };
+  const sendOrder=async()=>{
+    if(pendingAccount!==null)return;
+    if(!draftId.current)draftId.current=newId();
+    setOrderUncertain(true);
+    try{localStorage.setItem(draftKey,JSON.stringify({cart,account:cartAccount,notes,id:draftId.current,pending:true}));setDraftStored(true);}catch{setDraftStored(false);}
+    const result=await mutate({action:'create-order',id:draftId.current,accountId:cartAccount,items:cart,notes},'Pedido recebido na fila da cozinha.');
+    if(result){setCart([]);setNotes('');draftId.current='';setOrderUncertain(false);setOrderError('');setModal(null);}
   };
   const adjustCart = (id: string, delta: number) => {
+    if(busyRef.current||orderUncertain||pendingAccount!==null)return;
+    setOrderError('');
     draftId.current = '';
     setCart(current => {
       const line = current.find(i => i.productId === id);
@@ -186,7 +227,7 @@ function Operation({user,onAccessChanged}:{user:StaffUser;onAccessChanged:()=>Pr
   const toggleSound = async () => {
     if (!sound) {
       try { if (!audio.current) audio.current = new AudioContext(); await audio.current.resume(); setSound(true); notify('Aviso sonoro ativado neste dispositivo.'); }
-      catch { notify('Este navegador não permitiu ativar o som.'); }
+      catch { notify('Este navegador não permitiu ativar o som.','error'); }
     } else setSound(false);
   };
   const pageTitles: Record<View, [string,string]> = {
@@ -210,8 +251,8 @@ function Operation({user,onAccessChanged}:{user:StaffUser;onAccessChanged:()=>Pr
             <div className="panel-section-title"><h3>Contas desta mesa</h3><span>{tableAccounts.length} abertas</span></div>
             <div className="seat-list">{Array.from({ length: selectedTable.seats },(_,i) => {
               const account = tableAccounts.find(a => a.seat === i+1);
-              const ready = account && state.orders.some(o => o.account_id === account.id && o.status === 'ready');
-              return <button key={i} className={'seat-person ' + (!account ? 'seat-person-free' : '')} disabled={disabled} onClick={() => setModal(account ? { kind: 'account', id: account.id } : { kind: 'guest', tableId: selectedTable.id, seat: i+1 })}><span className={'seat-avatar ' + (!account ? 'empty-avatar' : '')}>{account ? initials(account.name) : <Plus size={15} />}</span><span><strong>{account?.name || 'Assento livre'}</strong><small>Assento {String(i+1).padStart(2,'0')}{ready && <span className="ready-dot"> · Pronto para servir</span>}</small></span><span className="seat-person-value">{account ? money(accountTotal(state,account.id)) : 'Adicionar'}<ChevronRight size={14} /></span></button>;
+              const ready = account && state.orders.some(o => o.account_id === account.id && ['pending','preparing','ready'].includes(o.status));
+              return <button key={i} className={'seat-person ' + (!account ? 'seat-person-free' : '')} disabled={disabled} onClick={() => setModal(account ? { kind: 'account', id: account.id } : { kind: 'guest', tableId: selectedTable.id, seat: i+1 })}><span className={'seat-avatar ' + (!account ? 'empty-avatar' : '')}>{account ? initials(account.name) : <Plus size={15} />}</span><span><strong>{account?.name || 'Assento livre'}</strong><small>Assento {String(i+1).padStart(2,'0')}{ready && <span className="ready-dot"> · Aguardando retirada</span>}</small></span><span className="seat-person-value">{account ? money(accountTotal(state,account.id)) : 'Adicionar'}<ChevronRight size={14} /></span></button>;
             })}</div>
             <div className="individual-note"><ReceiptText size={17} /><p>Cada assento tem uma comanda.<br /><strong>Mesma mesa, contas separadas.</strong></p></div>
             <div className="table-summary"><span>Total da mesa</span><strong>{money(tableAccounts.reduce((s,a) => s+accountTotal(state,a.id),0))}</strong></div>
@@ -241,7 +282,7 @@ function Operation({user,onAccessChanged}:{user:StaffUser;onAccessChanged:()=>Pr
         {!['admin','reports','stock','access','service','queue','more'].includes(view) && <details className="operation-summary" open={!compact||summaryExpanded} onToggle={e=>{if(compact)setSummaryExpanded(e.currentTarget.open);}}><summary><span>Resumo do salão</span><strong>{usedTables} mesas em uso · {activeOrders.length} pedidos</strong></summary><section className="stats" aria-label="Resumo da operação">
           <div className="stat"><div className="stat-label">Mesas em uso<span className="stat-icon orange"><LayoutGrid size={18} /></span></div><strong>{loaded ? usedTables : '—'}<small>/ {state.tables.length || '—'}</small></strong><span className="stat-caption"><span className="tiny-dot green" />{loaded ? state.tables.length-usedTables : '—'} mesas livres</span></div>
           <div className="stat"><div className="stat-label">Clientes no salão<span className="stat-icon blue"><Users size={18} /></span></div><strong>{loaded ? String(active.length).padStart(2,'0') : '—'}<small>pessoas</small></strong><span className="stat-caption">{loaded ? totalSeats-active.length : '—'} assentos disponíveis</span></div>
-          <div className="stat"><div className="stat-label">Pedidos em andamento<span className="stat-icon yellow"><ChefHat size={19} /></span></div><strong>{loaded ? String(activeOrders.length).padStart(2,'0') : '—'}<small>pedidos</small></strong><button className="stat-link" onClick={() => navigate('service')}>{readyOrders.length} prontos para servir <ArrowUpRight size={13} /></button></div>
+          <div className="stat"><div className="stat-label">Pedidos em andamento<span className="stat-icon yellow"><ChefHat size={19} /></span></div><strong>{loaded ? String(activeOrders.length).padStart(2,'0') : '—'}<small>pedidos</small></strong><button className="stat-link" onClick={() => navigate('service')}>{awaitingPickup} aguardando retirada <ArrowUpRight size={13} /></button></div>
           <div className="stat"><div className="stat-label">Total em aberto<span className="stat-icon green"><ReceiptText size={18} /></span></div><strong className="stat-money">{loaded ? money(openTotal) : '—'}</strong><span className="stat-caption">{active.length} comandas individuais</span></div>
         </section></details>}
 
@@ -289,16 +330,11 @@ function Operation({user,onAccessChanged}:{user:StaffUser;onAccessChanged:()=>Pr
     </main>
     {!isKitchen&&<nav className="mobile-nav" aria-label="Navegação móvel">{mobileNav.map(n => <button key={n.id} className={view===n.id||(n.id==='more'&&!['salon','service','accounts'].includes(view))?'active':''} aria-current={view===n.id||(n.id==='more'&&!['salon','service','accounts'].includes(view))?'page':undefined} onClick={() => navigate(n.id)}><n.icon size={21} /><span>{n.id==='salon'?'Salão':n.name}</span></button>)}</nav>}
     {compact&&modal?.kind==='table-detail'&&selectedTable&&<Dialog className="table-details-dialog" title={'Mesa '+selectedTable.label} eyebrow="CLIENTES E ASSENTOS" onClose={close}>{tablePanel}</Dialog>}
-    {toast && <div className="toast" role="status"><CheckCircle2 size={19} /><span>{toast}</span><button onClick={() => setToast('')} aria-label="Dispensar aviso"><X size={16} /></button></div>}
+    {toast && <div className={"toast toast-"+toast.tone} role={toast.tone==='error'?'alert':'status'}>{toast.tone==='success'?<CheckCircle2 size={19}/>:toast.tone==='error'?<AlertTriangle size={19}/>:<Bell size={19}/>}<span>{toast.message}</span><button onClick={() => setToast(null)} aria-label="Dispensar aviso"><X size={16} /></button></div>}
 
     {modal?.kind === 'guest' && <GuestDialog state={state} initial={modal} person={person} waiterOptions={waiters} canAssign={isAdmin} close={close} disabled={disabled} onSave={async data => { const result = await mutate(data,'Cliente adicionado. A comanda individual está aberta.'); if (result) { setTableId(String(data.tableId)); setModal({ kind: 'account', id: result.id }); } }} />}
     {modal?.kind === 'table' && <TableDialog close={close} disabled={disabled} onSave={async data => { const result = await mutate(data,'Mesa adicionada ao salão.'); if (result) { setTableId(result.id); setModal(null); setArea('Todos os ambientes'); } }} />}
-    {modal?.kind === 'order' && <Dialog title="Um novo pedido, no lugar certo." eyebrow="DO SALÃO PARA A COZINHA" onClose={close} wide><div className="order-dialog-layout"><div className="order-catalog"><label className="field">Cliente e assento<select value={cartAccount} onChange={e => { setCartAccount(e.target.value); draftId.current = ''; }}><option value="">Selecione o cliente</option>{active.map(a => <option key={a.id} value={a.id}>{a.name} · Mesa {tableLabel(a.table_id)} · Assento {a.seat}</option>)}</select></label><div className="category-tabs compact">{categories.map(c => <button key={c} className={category === c ? 'active' : ''} onClick={() => setCategory(c)}>{c}</button>)}</div><div className="catalog-list">{state.products.filter(p => category === 'Todos' || p.category === category).map(p => { const quantity = cart.find(i => i.productId === p.id)?.quantity || 0; return <div className={'catalog-product ' + (!p.available ? 'unavailable' : '')} key={p.id}><FoodIcon product={p} /><div><strong>{p.name}</strong><small>{p.available ? p.description : 'Indisponível no momento'}</small><b>{money(p.price)}</b></div>{quantity ? <div className="quantity"><button aria-label={'Diminuir ' + p.name} onClick={() => adjustCart(p.id,-1)}><Minus size={13} /></button><span>{quantity}</span><button aria-label={'Aumentar ' + p.name} disabled={quantity >= 20 || !p.available} onClick={() => adjustCart(p.id,1)}><Plus size={13} /></button></div> : <button className="add-product" aria-label={'Adicionar ' + p.name} disabled={!p.available} onClick={() => adjustCart(p.id,1)}><Plus size={17} /></button>}</div>; })}</div></div><div className="order-cart"><span className="eyebrow">RESUMO DO PEDIDO</span><h3>{active.find(a => a.id === cartAccount)?.name || 'Selecione o cliente'}</h3>{cart.length ? <div className="cart-items">{cart.map(i => { const p = state.products.find(p => p.id === i.productId); if (!p) return null; return <div key={i.productId}><span><b>{i.quantity}×</b>{p.name}</span><strong>{money(p.price*i.quantity)}</strong></div>; })}</div> : <div className="cart-empty"><UtensilsCrossed size={28} strokeWidth={1.3} /><p>O próximo prato<br />começa com a sua escolha.</p></div>}<label className="field">Observações para a cozinha<textarea maxLength={400} rows={3} value={notes} onChange={e => { setNotes(e.target.value); draftId.current = ''; }} placeholder="Ex.: sem cebola, ponto da carne…" /></label><div className="cart-total"><span>Total do pedido</span><strong>{money(cart.reduce((s,i) => s+(state.products.find(p => p.id === i.productId)?.price || 0)*i.quantity,0))}</strong></div><button className="btn primary full" disabled={disabled || !cart.length || !active.some(a => a.id === cartAccount)} onClick={async () => {
-      if (!draftId.current) draftId.current = newId();
-      try { localStorage.setItem(draftKey,JSON.stringify({ cart, account: cartAccount, notes, id: draftId.current })); } catch { /* The current tab keeps the draft in memory. */ }
-      const result = await mutate({ action: 'create-order', id: draftId.current, accountId: cartAccount, items: cart, notes },'Pedido recebido na fila da cozinha.');
-      if (result) { setCart([]); setNotes(''); draftId.current = ''; setModal(null); }
-    }}><Send size={16} />{busy ? 'Confirmando envio…' : 'Enviar para a cozinha'}</button><span className="cart-note">A conta será vinculada somente a este cliente.</span></div></div></Dialog>}
+    {modal?.kind==='order'&&<OrderComposer state={state} accountId={cartAccount} cart={cart} notes={notes} category={category} categories={categories} pendingAccount={pendingAccount} busy={busy} disabled={disabled} uncertain={orderUncertain} stored={draftStored} error={orderError} close={close} onAccount={chooseOrderAccount} onCancelTransfer={()=>setPendingAccount(null)} onConfirmTransfer={()=>{if(pendingAccount){setCartAccount(pendingAccount);setPendingAccount(null);draftId.current='';setOrderError('');}}} onCategory={setCategory} onAdjust={adjustCart} onNotes={value=>{setNotes(value);draftId.current='';setOrderError('');}} onSend={sendOrder}/>}
     {modal?.kind === 'account' && (() => {
       const a = state.accounts.find(a => a.id === modal.id); if (!a) return null;
       const orders = state.orders.filter(o => o.account_id === a.id), total = accountTotal(state,a.id);
@@ -306,7 +342,7 @@ function Operation({user,onAccessChanged}:{user:StaffUser;onAccessChanged:()=>Pr
       return <Dialog title={a.name} eyebrow={'MESA ' + tableLabel(a.table_id) + ' · ASSENTO ' + String(a.seat).padStart(2,'0')} onClose={close}><div className="account-detail-info"><span><Users size={15} />Atendimento: {a.waiter}</span><span className={'badge ' + (a.status === 'open' ? 'pending' : 'delivered')}><span />{a.status === 'open' ? 'Conta em aberto' : 'Conta encerrada'}</span></div><div className="account-orders">{orders.length === 0 && <div className="empty-state small"><ReceiptText size={28} /><h3>Uma comanda novinha.</h3><p>O consumo deste cliente aparecerá aqui.</p></div>}{orders.map(o => <div key={o.id} className={'account-order ' + (o.status === 'canceled' ? 'canceled-order' : '')}><div className="account-order-head"><strong>Pedido #{o.number}</strong><Badge status={o.status} /></div>{o.items.map(i => <div key={i.id} className="bill-line"><span>{i.quantity}× {i.name}</span><b>{money(i.price*i.quantity)}</b></div>)}{o.notes && <p className="bill-notes">{o.notes}</p>}{['pending','preparing','ready'].includes(o.status) && <button className="btn success full" disabled={disabled} onClick={() => {setModal(null);navigate('service');}}><ChefHat size={16} />Conferir retirada</button>}{o.status==='collected'&&(isAdmin||o.picked_by===user.id)&&<button className="btn success full" disabled={disabled} onClick={()=>{setModal(null);navigate('service');}}>Conferir entrega na mesa</button>}{isAdmin && o.status === 'pending' && <button className="cancel-order" disabled={disabled} onClick={() => void cancelPendingOrder(o)}>Cancelar pedido ainda na fila</button>}</div>)}</div><div className="bill-total"><span>Total individual<strong>Somente o consumo de {a.name}</strong></span><b>{money(a.paid_total ?? total)}</b></div>{a.status === 'open' ? <><div className="dialog-actions"><button className="btn secondary" disabled={disabled} onClick={() => startOrder(a.id)}><Plus size={16} />Mais itens</button><button className="btn primary" disabled={disabled || outstanding} onClick={() => setModal({ kind: 'pay', id: a.id })}><CircleDollarSign size={17} />{total ? 'Fechar comanda' : 'Liberar assento'}</button></div>{outstanding && <p className="payment-hint">Confirme as entregas ou cancele os pedidos ainda na fila para fechar esta conta.</p>}</> : <div className="paid-note"><CheckCircle2 size={19} /><span>{a.paid_total ? 'Pagamento registrado' : 'Encerrada sem consumo'} · {a.payment_method}<small>{a.paid_at && new Date(a.paid_at).toLocaleString('pt-BR',{ timeZone: 'America/Sao_Paulo' })}</small></span></div>}</Dialog>;
     })()}
     {modal?.kind === 'pay' && (() => { const account = state.accounts.find(a => a.id === modal.id); return account ? <PayDialog account={account} total={accountTotal(state,account.id)} table={tableLabel(account.table_id)} close={close} disabled={disabled} onPay={async method => { if (await mutate({ action: 'pay-account', id: account.id, method },'Comanda encerrada. Somente este assento foi liberado.')) setModal({ kind: 'account', id: account.id }); }} /> : null; })()}
-    {modal?.kind === 'calls' && <Dialog title="Chamados da operação." eyebrow="CONEXÃO COM A EQUIPE" onClose={close}><p className="dialog-subtitle">O primeiro garçom que confirmar assume o chamado. Depois, confira a retirada na área Entregas.</p><div className="calls-list">{pendingCalls.map(c => <article key={c.id} className="call-item"><span className="call-item-icon"><Bell size={19} /></span><div><strong>{c.reason}</strong><p>{c.table_id ? 'Mesa ' + tableLabel(c.table_id) + ' · ' : ''}{c.waiter === 'Todos' ? 'Qualquer garçom' : c.waiter} <span>· {elapsed(c.created_at,now)} min</span></p><button className="btn secondary" disabled={disabled} onClick={() => void mutate({ action: 'acknowledge-call', id: c.id },'Você assumiu o chamado. Confira os pedidos na área Entregas.')}><Check size={15} />Estou a caminho</button></div></article>)}{pendingCalls.length === 0 && <div className="empty-state"><CheckCircle2 size={34} /><h3>Equipe em sintonia.</h3><p>Nenhum chamado aguardando atendimento.</p></div>}</div></Dialog>}
+    {modal?.kind === 'calls' && <Dialog title="Chamados da operação." eyebrow="CONEXÃO COM A EQUIPE" onClose={close}><p className="dialog-subtitle">O primeiro garçom que confirmar assume o chamado. Depois, confira a retirada na área Entregas.</p><div className="calls-list">{pendingCalls.map(c => <article key={c.id} className="call-item"><span className="call-item-icon"><Bell size={19} /></span><div><strong>{c.reason}</strong><p>{c.table_id ? 'Mesa ' + tableLabel(c.table_id) + ' · ' : ''}{c.waiter === 'Todos' ? 'Qualquer garçom' : c.waiter} <span>· {elapsed(c.created_at,now)} min</span></p><button className="btn secondary" disabled={disabled} onClick={async()=>{if(await mutate({action:'acknowledge-call',id:c.id},'Você assumiu o chamado. Confira a retirada.')){setModal(null);navigate('service');}}}><Check size={15} />Estou a caminho</button></div></article>)}{pendingCalls.length === 0 && <div className="empty-state"><CheckCircle2 size={34} /><h3>Equipe em sintonia.</h3><p>Nenhum chamado aguardando atendimento.</p></div>}</div></Dialog>}
     {modal?.kind === 'help' && <Dialog title="Do assento ao último prato." eyebrow="BEM-VINDO AO MESA." onClose={close}><p className="dialog-subtitle">Uma primeira versão para experimentar o fluxo completo do restaurante.</p><div className="help-steps">{[['01','Receba e acomode','No mapa, toque em um assento livre. Identifique o cliente e o garçom. Uma comanda individual será aberta.'],['02','Anote pelo celular','Escolha o cliente, adicione os pratos e envie. A cozinha recebe o pedido com mesa, assento e observações.'],['03','Prepare e chame','A cozinha usa um único botão para chamar um garçom. O chamado é geral e não altera nenhum pedido.'],['04','Sirva e feche','Na área Entregas, confira os pratos, registre a retirada e confirme ao servir na mesa. Feche cada comanda separadamente.']].map(s => <div key={s[0]}><span>{s[0]}</span><div><h3>{s[1]}</h3><p>{s[2]}</p></div></div>)}</div><div className="help-note"><strong>Para validar a operação</strong><p>Os registros ficam no servidor e as telas consultam atualizações a cada 3 segundos. Cada pessoa entra com sua própria conta. Garçons acessam o atendimento; administradores acessam toda a gestão. O botão físico exige equipamento e instalação. Pagamentos são registrados manualmente.</p></div><button className="btn primary full" onClick={close}>Vamos para o salão <ArrowRight size={16} /></button></Dialog>}
   </div>;
 }

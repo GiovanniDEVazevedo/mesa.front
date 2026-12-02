@@ -3,7 +3,7 @@ import { AlertTriangle, Bell, CheckCircle2, ChefHat, ChevronLeft, ChevronRight, 
 import { kitchenDesktopQuery, kitchenPage, type KitchenOrder, type KitchenState } from './kitchen-model';
 import './kitchen-queue.css';
 
-export function KitchenQueue({ notify, onAccessChanged, onConnectionChanged }: { notify: (message: string) => void; onAccessChanged: () => Promise<void>; onConnectionChanged: (connected: boolean) => void }) {
+export function KitchenQueue({ notify, onAccessChanged, onConnectionChanged }: { notify: (message: string,tone?:'success'|'error'|'info') => void; onAccessChanged: () => Promise<void>; onConnectionChanged: (connected: boolean) => void }) {
   const [data, setData] = useState<KitchenState | null>(null);
   const [pageSize, setPageSize] = useState<2 | 4>(() => window.matchMedia(kitchenDesktopQuery).matches ? 4 : 2);
   const [page, setPage] = useState(0);
@@ -52,7 +52,7 @@ export function KitchenQueue({ notify, onAccessChanged, onConnectionChanged }: {
       accept(value, number); notify('Garçons avisados para comparecer à cozinha.');
     } catch (e) {
       const message = e instanceof Error && e.name !== 'TimeoutError' ? e.message : 'Sem confirmação. Atualize a fila antes de tentar novamente.';
-      setError(message); notify(message);
+      setError(message); notify(message,'error');
     } finally { busyRef.current = false; setBusy(false); void load(); }
   };
   const result = kitchenPage(data?.orders ?? [], page, pageSize);

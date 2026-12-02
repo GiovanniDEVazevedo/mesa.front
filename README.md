@@ -64,3 +64,8 @@ Plano e critérios: [docs/plano-ux-mobile.md](docs/plano-ux-mobile.md).
 
 Testes dos modelos de navegação e pedidos: `node tests/mobile-models.mjs`.
 Os testes não substituem a conferência de layout em aparelhos reais.
+
+Testes funcionais sem acesso ao restaurante: `node tests/mobile-dom.mjs`.
+Requerem `jsdom` disponível. Também aceitam o caminho do módulo:
+`node tests/mobile-dom.mjs /caminho/node_modules/jsdom/lib/api.js`.
+São testes em DOM simulado, sem aprovação visual do layout.

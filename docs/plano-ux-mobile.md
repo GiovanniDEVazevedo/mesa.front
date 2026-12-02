@@ -10,7 +10,7 @@ credenciais, o banco e as configurações da hospedagem não fazem parte desta m
 | --- | --- | --- | --- |
 | 1 | Toque e legibilidade | Controles frequentes com área de 44–48 px, campos legíveis e contraste das observações corrigido. | Implementada; validação visual pendente |
 | 2 | Mesas e navegação | Detalhes da mesa abrem imediatamente no celular; navegação respeita o perfil e evita rolagem horizontal no menu principal. | Implementada; validação visual pendente |
-| 3 | Pedidos e comunicação | Busca no catálogo, identificação permanente da comanda, revisão acessível, troca de rascunho explícita e erros distinguíveis de sucesso. | Pendente |
+| 3 | Pedidos e comunicação | Busca no catálogo, identificação permanente da comanda, revisão acessível, troca de rascunho explícita e erros distinguíveis de sucesso. | Implementada; validação visual pendente |
 | 4 | Cozinha | Dois pedidos por página no celular e quatro no monitor, leitura ampliada, somente consulta e chamada geral do garçom. | Pendente |
 | 5 | Estoque e fechamento | Lista de estoque adequada ao celular e fechamento dividido em etapas, preservando as conferências. | Pendente |
 
@@ -50,3 +50,21 @@ Parte 1 publicada: checks de CI e Workers Builds concluídos com sucesso.
 Parte 2: painel imediato da mesa no celular, seleção de assentos em linhas grandes,
 resumo recolhível e barra do administrador com quatro destinos. Perfis mantidos.
 Build aprovado; 4 cenários de navegação e 7 cenários da cozinha aprovados.
+
+Parte 2 publicada: CI e Workers Builds concluídos com sucesso.
+
+Parte 3: catálogo com busca, identidade da comanda sempre visível e revisão
+acessível no rodapé móvel. Troca de cliente com rascunho exige confirmação.
+Erros de envio permanecem na tela; rejeição explícita permite corrigir os itens.
+Envio sem confirmação conserva o mesmo identificador e protege os itens;
+a consulta reconhece uma gravação cuja resposta se perdeu. O rascunho é
+limpo somente após confirmação, inclusive na retomada de uma sessão.
+O resumo usa “aguardando retirada”, coerente com a cozinha sem etapas de preparo.
+
+Verificação adicional: testes funcionais em DOM simulado (jsdom), com APIs
+fictícias. Exercitam a implementação React, sem medir dimensões nem renderização
+visual. O jsdom foi instalado à parte para os testes, sem alterar dependências
+ou configurações do projeto.
+
+Parte 3 verificada: build aprovado; 10 cenários de modelos mobile, 7 da
+cozinha e 7 funcionais em DOM simulado aprovados.

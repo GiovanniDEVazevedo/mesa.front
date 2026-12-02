@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 
 const moduleFrom = file => import('data:text/javascript;base64,' + Buffer.from(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText).toString('base64'));
 const { viewsFor, mobileViewsFor, canNavigate } = await moduleFrom('src/navigation-model.ts');
+const { catalogProducts, needsDraftTransfer, canSubmitOrder, writeIsUnconfirmed, pickupCount, isRestaurantState } = await moduleFrom('src/order-model.ts');
 let count = 0;
 function check(name, test) { test(); count++; console.log('PASS ' + name); }
 
@@ -27,4 +28,38 @@ check('Perfis inválidos são recusados e a lista devolvida não altera as permi
   const first = viewsFor('waiter'); first.push('admin');
   assert.equal(canNavigate('waiter', 'admin'), false);
 });
-console.log('\n' + count + ' cenários de navegação mobile aprovados.');
+check('Busca combina categoria, nome e descrição sem exigir acentos ou maiúsculas', () => {
+  const products = [{id:'p1',name:'Filé de frango',description:'Grelhado com limão',category:'Principais',available:1}, {id:'p2',name:'Suco de limão',description:'Natural',category:'Bebidas',available:1}];
+  assert.deepEqual(catalogProducts(products, 'Principais', '  FILE '), [products[0]]);
+  assert.deepEqual(catalogProducts(products, 'Todos', 'LIMAO'), products);
+  assert.deepEqual(catalogProducts(products, 'Bebidas', 'frango'), []);
+  assert.deepEqual(products.map(p=>p.id), ['p1', 'p2']);
+});
+check('Trocar a comanda com itens ou observações pede confirmação; manter a atual não pede', () => {
+  assert.equal(needsDraftTransfer('a1','a2',1,''), true);
+  assert.equal(needsDraftTransfer('a1','a2',0,'Sem cebola'), true);
+  assert.equal(needsDraftTransfer('a1','a1',2,'Sem cebola'), false);
+  assert.equal(needsDraftTransfer('a1','a2',0,'  '), false);
+});
+check('Pedido não pode ser enviado para comanda encerrada, vazia ou durante troca pendente', () => {
+  const accounts = [{id:'a1',status:'open'},{id:'a2',status:'paid'}];
+  assert.equal(canSubmitOrder(accounts,'a1',1,false), true);
+  assert.equal(canSubmitOrder(accounts,'a2',1,false), false);
+  assert.equal(canSubmitOrder(accounts,'a1',0,false), false);
+  assert.equal(canSubmitOrder(accounts,'a1',1,true), false);
+  assert.equal(canSubmitOrder(accounts,'missing',1,false), false);
+});
+check('Falha de rede, 5xx e resposta 2xx inválida mantêm o envio como não confirmado', () => {
+  for (const status of [undefined,200,204,302,500,502,503]) assert.equal(writeIsUnconfirmed(status),true);
+  for (const status of [400,401,403,409,422]) assert.equal(writeIsUnconfirmed(status),false);
+});
+check('Resposta sem dados válidos não substitui o estado do restaurante', () => {
+  const empty = {tables:[],products:[],accounts:[],orders:[],calls:[],audit:[],serverTime:1000};
+  assert.equal(isRestaurantState(empty),true);
+  for (const value of [null,{}, {error:'Indisponível'}, {...empty,serverTime:'1000'}, {...empty,orders:null}]) assert.equal(isRestaurantState(value),false);
+});
+check('Resumo de retirada inclui os pedidos da fila sem exigir marcar preparo ou pronto', () => {
+  const orders = ['pending','preparing','ready','collected','delivered','canceled'].map(status=>({status}));
+  assert.equal(pickupCount(orders),3);
+});
+console.log('\n' + count + ' cenários de navegação e pedidos aprovados.');
