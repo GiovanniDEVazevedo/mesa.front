@@ -1,0 +1,75 @@
+/* Regras de uso por toque, carregadas após os estilos de cada área. */
+@media (max-width: 760px) {
+  body { font-size: 16px; }
+  .main-content { padding: 18px 16px calc(90px + env(safe-area-inset-bottom)); }
+  .btn, .page-heading > .btn, .management-heading .btn,
+  .management-intro .btn, .call-item .btn, .table-panel > .btn,
+  .order-cart .btn { min-height: 48px; font-size: 14px; white-space: normal; }
+  .icon-btn, .action-icon, .stock-row-actions .action-icon {
+    width: 44px; height: 44px; min-width: 44px; min-height: 44px;
+  }
+  .topbar { padding-inline: 12px; gap: 8px; }
+  .breadcrumb { font-size: 0; gap: 0; min-width: 0; }
+  .breadcrumb > svg, .topbar .operator-avatar, .topbar-divider { display: none; }
+  .breadcrumb strong { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topbar-right { gap: 4px; flex-shrink: 0; }
+  .topbar .sound-btn { display: grid !important; }
+  .topbar .operator-label strong { max-width: 66px; font-size: 12px; }
+  .operator-label > span { font-size: 10px; }
+  .quantity { gap: 6px; }
+  .quantity button, .edit-line .quantity button, .add-product {
+    width: 48px; height: 48px; min-width: 48px; min-height: 48px;
+  }
+  .quantity > span { font-size: 16px; min-width: 20px; }
+  .catalog-product > .food-art { display: none; }
+  .catalog-product { gap: 12px; }
+  .catalog-product strong { font-size: 16px; line-height: 1.4; }
+  .catalog-product b { font-size: 14px; }
+  .edit-line { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
+  .edit-line > .quantity { grid-row: 2; grid-column: 1; justify-self: start; }
+  .edit-line > strong { grid-row: 2; grid-column: 2; }
+  .edit-line > .action-icon { grid-row: 1; grid-column: 2; }
+  .field, .field-label { font-size: 14px; color: #514b40; }
+  .field input, .field select, .field textarea,
+  .form-row select, .order-catalog .field select,
+  .order-cart .field textarea, .search input,
+  .stock-toolbar .search input, .management-toolbar .search input {
+    font-size: 16px; min-height: 48px;
+  }
+  .field input::placeholder, .field textarea::placeholder { font-size: 14px; color: #716959; }
+  .form-row { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .search { min-height: 48px; padding-block: 0; }
+  .search input { min-width: 0; }
+  .segments button, .category-tabs button, .area-tabs button {
+    min-height: 44px; font-size: 13px; padding: 10px 12px;
+  }
+  .page-heading p, .section-heading p { font-size: 14px; line-height: 1.5; }
+  .occupancy-label, .table-card-foot > span { font-size: 12px; color: #665f51; }
+  .table-card-foot > strong { font-size: 14px; }
+  .seat-person strong { font-size: 16px; }
+  .seat-person small, .seat-person-free .seat-person-value { font-size: 13px; color: #665f51; }
+  .table-panel .seat-person-value { font-size: 14px; }
+  .table-panel .individual-note p, .table-panel .detail-header p { font-size: 13px; }
+  .call-banner strong { font-size: 14px; }
+  .call-banner > span > span, .call-banner .call-banner-cta { font-size: 12px; color: #705621; }
+  .network-banner strong { font-size: 14px; }
+  .network-banner span, .network-banner button { font-size: 13px; }
+  .network-banner button { min-height: 44px; }
+  .dialog-subtitle, .payment-hint, .dialog-actions .btn { font-size: 14px; }
+  .modal-header h2 { font-size: 24px; line-height: 1.2; }
+  .queue-ticket-table > span, .queue-ticket-status > span:last-child,
+  .queue-ticket-footer > small, .queue-ticket-footer > small > strong,
+  .queue-item-count, .queue-heading p, .queue-pagination strong {
+    color: #665d4c; font-size: 13px;
+  }
+  .queue-ticket-notes { color: #684e19; }
+  .queue-ticket-notes p { font-size: 14px; line-height: 1.45; }
+  .queue-ticket-notes strong { font-size: 12px; }
+  .queue-heading-actions > .btn, .queue-pagination .btn { min-height: 44px; min-width: 44px; }
+  .queue-heading-actions > .btn { font-size: 13px; }
+  .delivery-notes, .delivery-owner, .delivery-guest { font-size: 14px; }
+  .delivery-items p { font-size: 16px; }
+  .delivery-filters button { min-height: 44px; font-size: 13px; }
+  .toast { font-size: 14px; }
+  .toast > button { min-width: 44px; min-height: 44px; padding: 0; }
+}
