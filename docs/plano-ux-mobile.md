@@ -11,7 +11,7 @@ credenciais, o banco e as configurações da hospedagem não fazem parte desta m
 | 1 | Toque e legibilidade | Controles frequentes com área de 44–48 px, campos legíveis e contraste das observações corrigido. | Implementada; validação visual pendente |
 | 2 | Mesas e navegação | Detalhes da mesa abrem imediatamente no celular; navegação respeita o perfil e evita rolagem horizontal no menu principal. | Implementada; validação visual pendente |
 | 3 | Pedidos e comunicação | Busca no catálogo, identificação permanente da comanda, revisão acessível, troca de rascunho explícita e erros distinguíveis de sucesso. | Implementada; validação visual pendente |
-| 4 | Cozinha | Dois pedidos por página no celular e quatro no monitor, leitura ampliada, somente consulta e chamada geral do garçom. | Pendente |
+| 4 | Cozinha | Dois pedidos por página no celular e quatro no monitor, leitura ampliada, somente consulta e chamada geral do garçom. | Implementada; validação visual pendente |
 | 5 | Estoque e fechamento | Lista de estoque adequada ao celular e fechamento dividido em etapas, preservando as conferências. | Pendente |
 
 ## Verificação
@@ -68,3 +68,12 @@ ou configurações do projeto.
 
 Parte 3 verificada: build aprovado; 10 cenários de modelos mobile, 7 da
 cozinha e 7 funcionais em DOM simulado aprovados.
+
+Parte 4: números dos pedidos abrem a leitura completa, com todos os itens e
+observações. Sem ações de preparo, pronto ou entrega para a cozinha.
+Paginação mantida em 2/4. Pedido que sai da fila durante a leitura é identificado,
+sem informar entrega automática. Chamado mostra estado de envio e pendência.
+Telas baixas podem rolar para preservar o tamanho dos cartões.
+
+Parte 4 verificada: build aprovado; 10 cenários de modelos mobile, 7 da
+cozinha e 9 funcionais em DOM simulado aprovados.

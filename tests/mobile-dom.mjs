@@ -44,10 +44,11 @@ function stateFixture() {
   };
 }
 
-async function app(role = 'waiter', width = 390) {
+async function app(role = 'waiter', width = 390, setup = () => {}) {
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://mesa.test', pretendToBeVisual: true });
   globals(dom, width);
   const data = stateFixture(), posts = [], options = {mode:'success'};
+  setup(data);
   globalThis.fetch = async (url, init = {}) => {
     let body;
     if (url === '/api/session') body = {status:'active',user:{id:'staff-test',userId:'test-identity',email:'test@example.invalid',name:'Equipe teste',role,owner:role==='admin'}};
@@ -165,6 +166,32 @@ await check('Cozinha recebe somente a fila e o botão de chamada; não apresenta
   assert.equal(a.button('Novo pedido'),undefined);
   await a.click(a.button('Chamar garçom'));
   assert.deepEqual(a.posts,[{action:'kitchen-call'}]);await a.close();
+});
+
+
+await check('Cozinha mantém dois cartões no celular e quatro no monitor; leitura completa não altera pedidos',async()=>{
+  for(const width of [390,1440]){
+    const a=await app('kitchen',width,data=>{
+      data.orders=Array.from({length:5},(_,i)=>({id:'o'+i,number:i+1,account_id:'a1',status:'pending',created_at:Date.now()+i,updated_at:Date.now(),version:1,notes:'Observação longa. '.repeat(20)+'FINAL DA OBSERVAÇÃO',items:Array.from({length:8},(_,j)=>({id:i*10+j,product_id:'p1',name:'Prato completo '+j,quantity:1,price:2500}))}));
+    });
+    assert.equal(document.querySelectorAll('.queue-grid>.queue-ticket').length,width<1024?2:4);
+    await a.click(document.querySelector('.queue-read-button'));
+    const dialog=document.querySelector('.kitchen-read-dialog');
+    assert.equal(dialog.querySelectorAll('.kitchen-read-items>li').length,8);
+    assert.match(dialog.textContent,/FINAL DA OBSERVAÇÃO/);
+    assert.equal(dialog.querySelectorAll('button').length,1);
+    assert.equal(a.posts.length,0);
+    await a.close();
+  }
+});
+
+await check('Pedido retirado durante a leitura é identificado sem atribuir entrega automática',async()=>{
+  const a=await app('kitchen',390,data=>{data.orders=[{id:'o1',number:1,account_id:'a1',status:'pending',created_at:Date.now(),version:1,notes:'Sem cebola',items:[{name:'Prato',quantity:1}]}];});
+  await a.click(document.querySelector('.queue-read-button'));
+  await React.act(async()=>{a.data.orders=[];await new Promise(resolve=>setTimeout(resolve,3100));});
+  assert.match(document.querySelector('.kitchen-read-dialog').textContent,/saiu da fila/);
+  assert.equal(document.querySelector('.kitchen-read-dialog .kitchen-read-items'),null);
+  assert.equal(a.posts.length,0);await a.close();
 });
 
 initialDom.window.close();
