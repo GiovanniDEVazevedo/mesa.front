@@ -237,3 +237,11 @@
   .queue-view.kitchen-only .main-content { padding-bottom: 16px; }
   .queue-grid.queue-page-2 { flex: none; grid-template-rows: repeat(2, 270px); }
 }
+
+.checkout-option {display:flex;align-items:center;gap:.65rem;min-height:44px;}
+.billing-admin {display:grid;gap:.6rem;margin-bottom:1rem;}
+.billing-admin details {background:var(--card,#fff);border:1px solid #d9d5ca;border-radius:12px;padding:.75rem 1rem;}
+.billing-admin summary {cursor:pointer;font-weight:600;min-height:44px;align-content:center;}
+.billing-admin form {max-width:32rem;}
+
+.mesa-signature {display:block;width:100%;aspect-ratio:5/2;touch-action:none;background:white;color:#202020;border:1px solid #777;border-radius:8px;}

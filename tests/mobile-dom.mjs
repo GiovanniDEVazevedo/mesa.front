@@ -282,4 +282,25 @@ await check('Monitor mantém tabela de estoque e fechamento completo sem passos 
 });
 
 initialDom.window.close();
+await check('Celular junta duas comandas, aplica cupom e registra cada forma pelo valor certo',async()=>{
+  const a=await app('waiter',390,state=>{
+    state.coupons=[{code:'TESTE10',kind:'percent',value:10}];
+    state.orders=state.accounts.map((account,i)=>({id:'o'+i,number:i+1,account_id:account.id,status:'delivered',notes:'',items:[{id:i,product_id:'p1',name:'Teste',price:5000,quantity:1}]}));
+  });
+  await a.click(document.querySelector('[aria-label="Detalhes da mesa 01"]'));
+  await a.click(document.querySelector('[role="dialog"] .seat-person'));
+  await a.click(a.button('Fechar comanda'));
+  const dialog=document.querySelector('[role="dialog"]');
+  const field=text=>[...dialog.querySelectorAll('label')].find(l=>l.textContent.startsWith(text)).querySelector('input,select');
+  await a.click(dialog.querySelectorAll('input[type="checkbox"]')[1]);
+  await a.input(field('Cupom'),'TESTE10');
+  await a.select(field('Como cobrar'),'two');
+  await a.input(field('Primeira pessoa'),'40,00');
+  await a.select(field('Pessoa 1'),'Dinheiro');
+  assert.ok(field('Pessoa 2').parentElement.textContent.includes('50,00'));
+  await a.click(a.button('Confirmar recebimento',dialog));
+  assert.deepEqual(a.posts.at(-1).tenders,[{method:'Dinheiro',cents:4000},{method:'Pix',cents:5000}]);
+  assert.deepEqual(a.posts.at(-1).accounts,['a1','a2']);
+  await a.close();
+});
 console.log('\n'+count+' cenários funcionais em DOM simulado aprovados (sem validação visual).');
