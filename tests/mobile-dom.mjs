@@ -303,4 +303,34 @@ await check('Celular junta duas comandas, aplica cupom e registra cada forma pel
   assert.deepEqual(a.posts.at(-1).accounts,['a1','a2']);
   await a.close();
 });
+await check('Via térmica exige assinatura conferida e mantém impressão separada de recebimento',async()=>{
+  const a=await app('admin',390,state=>{
+    state.orders=[{id:'op',number:1,account_id:'a1',status:'delivered',notes:'',items:[{id:1,name:'Almoço',price:2500,quantity:1}]}];
+  });
+  await a.click(document.querySelector('[aria-label="Detalhes da mesa 01"]'));
+  await a.click(document.querySelector('[role="dialog"] .seat-person'));
+  await a.click(a.button('Fechar comanda'));
+  const dialog=document.querySelector('[role="dialog"]');
+  const field=text=>[...dialog.querySelectorAll('label')].find(l=>l.textContent.startsWith(text)).querySelector('input,select');
+  await a.select(field('Como cobrar'),'credit');
+  await a.input(field('Cliente ou empresa'),'Pessoa de teste');
+  const signed=field('Conferi a assinatura'),save=a.button('Registrar conta a receber',dialog);
+  assert.ok(signed.disabled&&save.disabled);
+  window.open=()=>null;
+  await a.click(a.button('Imprimir via',dialog));
+  assert.ok(signed.disabled&&save.disabled);
+  const paper=document.implementation.createHTMLDocument();
+  window.open=()=>({document:paper,focus(){},print(){}});
+  await a.click(a.button('Imprimir via',dialog));
+  assert.match(paper.body.textContent,/Assinatura do cliente/);assert.match(paper.body.textContent,/Almoço/);
+  assert.ok(save.disabled);assert.equal(a.writes.length,0);
+  await a.click(signed);
+  await a.input(field('Cliente ou empresa'),'Outro cliente');
+  assert.ok(save.disabled&&signed.disabled);
+  await a.click(a.button('Imprimir via',dialog));await a.click(signed);await a.click(save);
+  const body=a.posts.at(-1);
+  assert.equal(body.action,'defer-credit');assert.equal(body.signed,true);assert.equal(body.amount,2500);
+  assert.ok(paper.body.textContent.includes(body.proof));assert.equal(body.strokes,undefined);
+  await a.close();
+});
 console.log('\n'+count+' cenários funcionais em DOM simulado aprovados (sem validação visual).');

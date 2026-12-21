@@ -1,5 +1,6 @@
 import {useState} from 'react';
-import {SignaturePad,SignatureImage,type Strokes} from './signature';
+import {printThermalReceipt} from './thermal-receipt';
+import {SignatureImage} from './signature';
 import {Dialog,newId} from './ui';
 import {accountTotal,money,type Account,type State} from './model';
 import {equalShares,normalizeCnpj,quote,tenderMethods,twoShares} from './checkout-model';
@@ -10,8 +11,9 @@ const cents=(value:string)=>/^\d{1,8}([.,]\d{1,2})?$/.test(value)?Math.round(Num
 export function Checkout({state,account,admin,disabled,close,save}:{state:State;account:Account;admin:boolean;disabled:boolean;close:()=>void;save:Save}){
   const [ids,setIds]=useState([account.id]),[mode,setMode]=useState('single'),[count,setCount]=useState('2'),[first,setFirst]=useState('');
   const [methods,setMethods]=useState<string[]>([]),[code,setCode]=useState(''),[requestId]=useState(newId);
-  const [strokes,setStrokes]=useState<Strokes>([]),[signedFor,setSignedFor]=useState('');
-  const [debtor,setDebtor]=useState(''),[kind,setKind]=useState('cnpj'),[proof,setProof]=useState('');
+  const [reference,setReference]=useState(''),[printed,setPrinted]=useState(''),[signed,setSigned]=useState(false),[printError,setPrintError]=useState('');
+  const [width,setWidth]=useState<'58'|'80'>('80');
+  const [debtor,setDebtor]=useState(''),[kind,setKind]=useState('thermal'),[proof,setProof]=useState('');
   const options=state.accounts.filter(a=>a.status==='open'&&a.table_id===account.table_id);
   const open=ids.every(id=>options.some(a=>a.id===id));
   const pending=state.orders.some(o=>ids.includes(o.account_id)&&!['delivered','canceled'].includes(o.status));
@@ -19,10 +21,22 @@ export function Checkout({state,account,admin,disabled,close,save}:{state:State;
   const coupon=state.coupons?.find(c=>c.code===code);
   const net=quote(sum,coupon),deferred=mode==='credit';
   const shares=!net?[]:mode==='equal'?equalShares(net,Number(count)):mode==='two'?twoShares(net,cents(first)):[net];
-  const valid=deferred?ids.length===1&&sum>0&&!code&&debtor.trim().length>=2&&(kind==='cnpj'?!!normalizeCnpj(proof):kind==='signature'?signedFor===JSON.stringify([debtor,sum])&&strokes.some(l=>l.length>1):!!proof.trim()):(!code||!!coupon)&&(!net||shares.length>0);
+  const receipt={debtor:debtor.trim(),table:state.tables.find(t=>t.id===account.table_id)?.label||account.table_id,seat:account.seat,amount:sum,
+    items:state.orders.filter(o=>o.account_id===account.id&&o.status!=='canceled').flatMap(o=>o.items.map(({name,price,quantity})=>({name,price,quantity})))};
+  const version=JSON.stringify(receipt);
+  function printVia(){
+    setSigned(false);setPrinted('');setPrintError('');
+    try{
+      const ref=printed===version?reference:'MESA-'+newId();
+      printThermalReceipt({...receipt,reference:ref},width);
+      setReference(ref);setPrinted(version);
+    }
+    catch(error){setPrintError(error instanceof Error?error.message:'Falha ao abrir impressão.');}
+  }
+  const valid=deferred?ids.length===1&&sum>0&&!code&&debtor.trim().length>=2&&(kind==='cnpj'?!!normalizeCnpj(proof):signed&&printed===version):(!code||!!coupon)&&(!net||shares.length>0);
   async function submit(){
     if(disabled||pending||!open||!valid)return;
-    const body=deferred?{action:'defer-credit',accountId:account.id,amount:sum,debtor,proofKind:kind,proof,strokes}:
+    const body=deferred?{action:'defer-credit',accountId:account.id,amount:sum,debtor,proofKind:kind,proof:kind==='thermal'?reference:proof,signed:kind==='thermal'&&signed}:
       {action:'checkout',id:requestId,accounts:ids,gross,code,tenders:shares.map((cents,i)=>({method:methods[i]||'Pix',cents}))};
     if(await save(body,deferred?'Venda a prazo registrada. Assento liberado.':'Recebimento registrado. Comandas selecionadas encerradas.'))close();
   }
@@ -31,8 +45,13 @@ export function Checkout({state,account,admin,disabled,close,save}:{state:State;
     <label className="field">Como cobrar?<select value={mode} onChange={e=>{setMode(e.target.value);if(e.target.value==='credit'){setCode('');setIds([account.id]);}}}>
       <option value="single">Uma pessoa paga tudo</option><option value="equal">Dividir igualmente</option><option value="two">Uma pessoa paga um valor e outra o restante</option>{admin&&<option value="credit">Deixar a prazo</option>}</select></label>
     {deferred?<><label className="field">Cliente ou empresa responsável<input value={debtor} maxLength={100} onChange={e=>setDebtor(e.target.value)}/></label>
-      <label className="field">Comprovante<select value={kind} onChange={e=>{setKind(e.target.value);setProof('');setStrokes([]);}}><option value="cnpj">CNPJ da empresa</option><option value="signature">Assinatura na tela</option><option value="paper">Via assinada em papel</option></select></label>
-      <p>Valor a prazo: <strong>{money(sum)}</strong></p>{kind==='signature'?<SignaturePad key={JSON.stringify([debtor,sum])} onChange={lines=>{setStrokes(lines);setSignedFor(JSON.stringify([debtor,sum]));}}/>:<label className="field">{kind==='cnpj'?'CNPJ':'Referência da via assinada'}<input value={proof} maxLength={80} onChange={e=>setProof(e.target.value)}/></label>}
+      <label className="field">Comprovante<select value={kind} onChange={e=>{setKind(e.target.value);setProof('');setSigned(false);setPrinted('');}}><option value="cnpj">CNPJ da empresa</option><option value="thermal">Via térmica assinada</option></select></label>
+      <p>Valor a prazo: <strong>{money(sum)}</strong></p>{kind==='cnpj'?<label className="field">CNPJ<input value={proof} maxLength={80} onChange={e=>setProof(e.target.value)}/></label>:<>
+        <label className="field">Bobina da impressora<select value={width} onChange={e=>setWidth(e.target.value==='58'?'58':'80')}><option value="58">58 mm</option><option value="80">80 mm</option></select></label>
+        <button className="btn" disabled={disabled||!open||pending||!sum||debtor.trim().length<2} onClick={printVia}>{printed===version?'Reimprimir via':'Imprimir via para assinatura'}</button>
+        {printError&&<p role="alert">{printError}</p>}
+        <label className="checkout-option"><input type="checkbox" disabled={printed!==version} checked={signed&&printed===version} onChange={e=>setSigned(e.target.checked)}/>Conferi a assinatura do cliente na via impressa.</label>
+      </>}
       <p>A comanda de {money(sum)} ficará em Contas a receber. O assento será liberado.</p></>:
       <><label className="field">Cupom de desconto<input placeholder="Opcional" value={code} maxLength={32} onChange={e=>setCode(e.target.value.trim().toUpperCase())}/></label>
       {code&&!coupon&&<p role="alert">Cupom inválido ou inativo.</p>}
