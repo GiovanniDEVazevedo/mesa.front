@@ -1,0 +1,49 @@
+name: Compilar Assistente Mesa Android (teste)
+on:
+  pull_request:
+    paths:
+      - integrations/openultron/**
+      - .github/workflows/assistant-android.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Preparar SDK e Rust
+        run: |
+          sdkmanager --install "platforms;android-37" "ndk;27.2.12479018"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          rustup target add aarch64-linux-android
+      - name: Obter base oficial pinada
+        run: |
+          git clone --depth 1 --branch android-v1.0.4-test https://github.com/codeWithNitish01/OpenUltron.git openultron
+          test "$(git -C openultron rev-parse HEAD)" = "2b1d5bac5a90285a9955d71aa72005b3fc90e18f"
+          git -C openultron apply --check "$GITHUB_WORKSPACE/integrations/openultron/mesa-android.patch"
+          git -C openultron apply "$GITHUB_WORKSPACE/integrations/openultron/mesa-android.patch"
+      - name: Compilar frontend e validar rascunhos
+        working-directory: openultron/frontend
+        run: |
+          npm ci
+          npm run build:tauri
+          npm test -- src/lib/mesaBridge.test.ts
+      - name: Compilar APK ARM64 (debug)
+        working-directory: openultron/android
+        run: ../frontend/node_modules/.bin/tauri android build --apk --debug --target aarch64
+      - name: Guardar APK de teste
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mesa-Assistente-Android-arm64-teste
+          path: openultron/android/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error

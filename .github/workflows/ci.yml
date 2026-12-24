@@ -14,5 +14,6 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: node tests/assistant-model.mjs
+      - run: node tests/assistant-handoff.mjs
       - run: node tests/mobile-models.mjs
       - run: node tests/kitchen-queue.mjs

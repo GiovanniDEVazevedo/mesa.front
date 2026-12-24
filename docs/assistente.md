@@ -17,3 +17,7 @@ Planejar rotina agendada (Worker Cron) que consulta insumos no/abaixo do mínimo
 ## Testes locais
 
 `npm run build`, `node tests/assistant-model.mjs`, `node tests/mobile-models.mjs` e `node tests/kitchen-queue.mjs`. O teste de navegador usa Python Playwright e Chromium, com dados fictícios interceptados, não o backend real. Inicie Vite com `npm run dev -- --port 5182` e execute `CHROMIUM_PATH=/caminho/chromium python tests/assistant-browser.py`. Não use dados nem credenciais reais.
+
+## Aplicativo de voz OpenUltron
+
+O aplicativo Android dedicado pode abrir `/assistente#mesa-draft=<comando codificado>` no navegador. O Mesa preenche o campo após autenticação de administrador, sem enviar consulta ou alteração automaticamente. O usuário revisa o comando, toca em consultar, e confirma a alteração no Mesa. O fragmento é removido da URL após o consumo; não é transmitido ao servidor HTTP. Não inclua dados pessoais, chaves, credenciais ou senhas no pedido. Se o login limpar o fragmento, abra o assistente novamente após autenticar.

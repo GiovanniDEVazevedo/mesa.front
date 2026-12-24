@@ -60,6 +60,12 @@ with sync_playwright() as p:
         assert not page.get_by_role('navigation',name='Navegação principal').count()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
         if width==360:page.screenshot(path='/tmp/mesa-assistente-celular.png',full_page=True)
+        page.goto('http://127.0.0.1:5182/assistente#mesa-draft=Organizar%20estoque')
+        page.get_by_text('Recebi um rascunho',exact=False).wait_for()
+        assert page.locator('#assistant-command').input_value()=='Organizar estoque'
+        assert '#' not in page.url
+        assert len(mutations)==2
+
         role='waiter';page.reload()
         page.get_by_role('heading',name='Acesso administrativo').wait_for()
         assert not page.get_by_role('button',name='O que falta').count()

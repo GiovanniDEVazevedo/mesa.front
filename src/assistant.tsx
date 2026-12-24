@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Bot, Send, Clipboard, MessageCircle, ShieldCheck } from 'lucide-react';
 import { command, unchanged, type Reply, type Snapshot, type Change } from './assistant-model';
 import type { State } from './model';
 import type { InventoryState } from './stock-model';
 import { isRestaurantState } from './order-model';
 import './assistant.css';
+import { readCompanionDraft } from './assistant-handoff';
 
 async function json(path:string,body?:Record<string,unknown>) {
   const response=await fetch(path,{cache:'no-store',signal:AbortSignal.timeout(15000),...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
@@ -21,6 +22,19 @@ export function AssistantPanel({disabled,onChanged}:{disabled:boolean;onChanged:
   const [input,setInput]=useState(''),[reply,setReply]=useState<Reply>({text:'Olá! O que vamos organizar hoje? Escolha uma opção ou escreva seu pedido.'});
   const [history,setHistory]=useState(''),[pending,setPending]=useState(false),[copied,setCopied]=useState(false);
   const running=useRef(false);
+  useEffect(()=>{
+    const accept=()=>{
+      if(window.location.pathname.replace(/\/$/,'')!=='/assistente'||!window.location.hash.startsWith('#mesa-draft=')||running.current)return;
+      const draft=readCompanionDraft(window.location.hash);
+      window.history.replaceState(null,'',window.location.pathname+window.location.search);
+      if(draft){
+        setInput(draft);setHistory('');setCopied(false);
+        setReply({text:'Recebi um rascunho do aplicativo de voz. Confira o texto e toque em consultar. Nenhuma alteração foi enviada.'});
+      }
+    };
+    accept();window.addEventListener('hashchange',accept);return()=>window.removeEventListener('hashchange',accept);
+  },[]);
+
   async function ask(text:string) {
     if(!text.trim()||disabled||running.current)return;
     running.current=true;setPending(true);setHistory(text);setInput('');setCopied(false);setReply({text:'Consultando o Mesa…'});
