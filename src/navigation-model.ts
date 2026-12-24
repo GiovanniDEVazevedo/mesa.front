@@ -1,7 +1,7 @@
 import type { StaffRole } from './access-model';
 
-export type View = 'queue' | 'salon' | 'accounts' | 'menu' | 'admin' | 'reports' | 'stock' | 'service' | 'access' | 'more';
-const operationalViews: View[] = ['salon', 'service', 'queue', 'accounts', 'menu', 'stock', 'admin', 'reports', 'access'];
+export type View = 'queue' | 'salon' | 'accounts' | 'menu' | 'admin' | 'reports' | 'stock' | 'service' | 'access' | 'more' | 'assistant';
+const operationalViews: View[] = ['salon', 'service', 'queue', 'accounts', 'menu', 'stock', 'admin', 'reports', 'access', 'assistant'];
 const waiterViews: View[] = ['salon', 'service', 'accounts', 'menu'];
 
 export function viewsFor(role: StaffRole): View[] {

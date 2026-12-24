@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Badge, Dialog, newId } from './ui';
 import { AdminPanel, ReportsPanel } from './admin';
 import { StockPanel } from './inventory';
+import { AssistantPanel } from './assistant';
 import { AccessScreen, AccessPanel, DeliveriesPanel } from './operation-panels';
 import { roleLabels, type Session, type StaffUser } from './access-model';
 import { KitchenQueue } from './kitchen-queue';
@@ -15,7 +16,7 @@ import {
   LayoutGrid, ChefHat, ReceiptText, BookOpen, Bell, Plus, ChevronRight, Search, Users, Clock,
   Check, Armchair, ArrowRight, X, Minus, Send, WifiOff, RefreshCw, Volume2, VolumeX,
   CheckCircle2, CircleDollarSign, Coffee, Salad, Beef, Fish, Soup, GlassWater, Cookie,
-  UtensilsCrossed, Flame, ArrowUpRight, HelpCircle, CreditCard, Banknote, ScanLine, MapPin, ShieldCheck, BarChart3, Pencil, Package, Smartphone, LogOut, CalendarCheck, AlertTriangle,
+  UtensilsCrossed, Flame, ArrowUpRight, HelpCircle, CreditCard, Banknote, ScanLine, MapPin, ShieldCheck, BarChart3, Pencil, Package, Smartphone, LogOut, CalendarCheck, AlertTriangle, Bot,
 } from 'lucide-react';
 import { type State, type Table, type Account, type Order, type Product, money, accountTotal, orderTotal, labels } from './model';
 
@@ -29,6 +30,7 @@ const nav = [
   { id: 'accounts' as View, name: 'Comandas', icon: ReceiptText },
   { id: 'menu' as View, name: 'Cardápio', icon: BookOpen },
   { id: 'stock' as View, name: 'Estoque', icon: Package },
+  { id: 'assistant' as View, name: 'Assistente', icon: Bot },
   { id: 'admin' as View, name: 'Admin', icon: ShieldCheck },
   { id: 'reports' as View, name: 'Relatórios', icon: BarChart3 },
   { id: 'access' as View, name: 'Equipe e botão', icon: Users },
@@ -46,6 +48,10 @@ export default function Home() {
   const refreshSession=useCallback(async()=>{try{const response=await fetch('/api/session',{cache:'no-store',signal:AbortSignal.timeout(12000)});const data=await response.json() as Session;setSession(data);}catch{setSession({status:'error',error:'Confira sua conexão e tente novamente.'});}},[]);
   useEffect(()=>{void refreshSession();const interval=setInterval(()=>void refreshSession(),15000);return()=>clearInterval(interval);},[refreshSession]);
   if(session?.status!=='active')return <AccessScreen session={session} retry={()=>void refreshSession()}/>;
+  if(window.location.pathname.replace(/\/$/,'')==='/assistente'){
+    if(session.user.role!=='admin')return <main className="assistant-device"><h1>Acesso administrativo</h1><p>O assistente está reservado aos administradores do restaurante.</p><a className="btn secondary" href="/">Voltar ao Mesa</a></main>;
+    return <main className="assistant-device"><header className="assistant-device-top"><span>mesa. · Assistente</span><a className="btn secondary" href="/">Painel completo</a><a className="btn secondary" href="/auth/logout">Sair</a></header><AssistantPanel key={session.user.id} disabled={false} onChanged={()=>void refreshSession()}/></main>;
+  }
   return <Operation key={session.user.id+session.user.role} user={session.user} onAccessChanged={refreshSession}/>;
 }
 function Operation({user,onAccessChanged}:{user:StaffUser;onAccessChanged:()=>Promise<void>}) {
@@ -231,6 +237,7 @@ function Operation({user,onAccessChanged}:{user:StaffUser;onAccessChanged:()=>Pr
     } else setSound(false);
   };
   const pageTitles: Record<View, [string,string]> = {
+    assistant: ['Assistente', 'Gerencie o estoque e o cardápio por comandos.'],
     more: ['Gestão', 'Escolha a área que deseja consultar.'],
     queue: ['Cozinha.', 'Veja os pedidos e chame o garçom quando precisar.'],
     salon: ['Mesas', 'Cada mesa no seu ritmo. Cada cliente com a sua conta.'],
@@ -275,11 +282,11 @@ function Operation({user,onAccessChanged}:{user:StaffUser;onAccessChanged:()=>Pr
       <div className="main-content">
         {view!=='queue'&&dayClosed&&<div className="operation-closed-banner"><CalendarCheck size={20}/><div><strong>Expediente finalizado.</strong><span>O administrador pode iniciar um novo expediente em Admin → Fechamento do dia. O relatório anterior permanece salvo.</span></div></div>}
         {view!=='queue'&&!online && <div className="network-banner"><WifiOff size={19} /><div><strong>Não conseguimos confirmar a conexão.</strong><span>Os pedidos só são enviados com confirmação. Seu rascunho fica salvo neste dispositivo.</span></div><button onClick={() => void load()}><RefreshCw size={15} />Reconectar</button></div>}
-        {view!=='queue'&&<div className="page-heading"><div><div className="eyebrow"><span className="live-dot" />{new Date(now).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Sao_Paulo' })}</div><h1>{pageTitles[view][0]}</h1><p>{pageTitles[view][1]}</p></div>{!['admin','reports','stock','access','service','queue','more'].includes(view) && <button className="btn primary" disabled={!loaded || disabled} onClick={() => startOrder()}><Plus size={19} />Novo pedido{cart.length > 0 && <span className="cart-count">{cart.reduce((s,i) => s+i.quantity,0)}</span>}</button>}</div>}
+        {view!=='queue'&&<div className="page-heading"><div><div className="eyebrow"><span className="live-dot" />{new Date(now).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Sao_Paulo' })}</div><h1>{pageTitles[view][0]}</h1><p>{pageTitles[view][1]}</p></div>{!['admin','reports','stock','access','service','queue','more','assistant'].includes(view) && <button className="btn primary" disabled={!loaded || disabled} onClick={() => startOrder()}><Plus size={19} />Novo pedido{cart.length > 0 && <span className="cart-count">{cart.reduce((s,i) => s+i.quantity,0)}</span>}</button>}</div>}
 
         {myCalls.length > 0 && !['admin','reports','stock','access','queue'].includes(view) && <button className="call-banner" onClick={() => setModal({ kind: 'calls' })}><span className="call-banner-icon"><Bell size={18} /></span><span><strong>Você tem um chamado</strong><span>{myCalls[0].reason}{myCalls[0].table_id && ' · Mesa ' + tableLabel(myCalls[0].table_id)}</span></span><span className="call-banner-cta">Ver chamado <ArrowRight size={16} /></span></button>}
 
-        {!['admin','reports','stock','access','service','queue','more'].includes(view) && <details className="operation-summary" open={!compact||summaryExpanded} onToggle={e=>{if(compact)setSummaryExpanded(e.currentTarget.open);}}><summary><span>Resumo do salão</span><strong>{usedTables} mesas em uso · {activeOrders.length} pedidos</strong></summary><section className="stats" aria-label="Resumo da operação">
+        {!['admin','reports','stock','access','service','queue','more','assistant'].includes(view) && <details className="operation-summary" open={!compact||summaryExpanded} onToggle={e=>{if(compact)setSummaryExpanded(e.currentTarget.open);}}><summary><span>Resumo do salão</span><strong>{usedTables} mesas em uso · {activeOrders.length} pedidos</strong></summary><section className="stats" aria-label="Resumo da operação">
           <div className="stat"><div className="stat-label">Mesas em uso<span className="stat-icon orange"><LayoutGrid size={18} /></span></div><strong>{loaded ? usedTables : '—'}<small>/ {state.tables.length || '—'}</small></strong><span className="stat-caption"><span className="tiny-dot green" />{loaded ? state.tables.length-usedTables : '—'} mesas livres</span></div>
           <div className="stat"><div className="stat-label">Clientes no salão<span className="stat-icon blue"><Users size={18} /></span></div><strong>{loaded ? String(active.length).padStart(2,'0') : '—'}<small>pessoas</small></strong><span className="stat-caption">{loaded ? totalSeats-active.length : '—'} assentos disponíveis</span></div>
           <div className="stat"><div className="stat-label">Pedidos em andamento<span className="stat-icon yellow"><ChefHat size={19} /></span></div><strong>{loaded ? String(activeOrders.length).padStart(2,'0') : '—'}<small>pedidos</small></strong><button className="stat-link" onClick={() => navigate('service')}>{awaitingPickup} aguardando retirada <ArrowUpRight size={13} /></button></div>
@@ -288,6 +295,7 @@ function Operation({user,onAccessChanged}:{user:StaffUser;onAccessChanged:()=>Pr
 
         {view==='queue'?<KitchenQueue notify={notify} onAccessChanged={onAccessChanged} onConnectionChanged={setOnline}/>:!loaded ? <div className="loading-panel"><span className="loader" /><h3>{online ? 'Preparando o salão…' : 'Aguardando conexão'}</h3><p>{online ? 'Conectando mesas, comandas e cozinha.' : 'Use Reconectar para tentar novamente.'}</p></div> : <>
           {view==='more'&&isAdmin&&<nav className="management-links" aria-label="Áreas de gestão">{allowedNav.filter(n=>!['salon','service','accounts'].includes(n.id)).map(n=><button key={n.id} onClick={()=>navigate(n.id)}><n.icon size={24}/><span>{n.name}</span><ChevronRight size={20}/></button>)}</nav>}
+          {view==='assistant'&&isAdmin&&<AssistantPanel disabled={!online||!loaded||busy} onChanged={()=>void load()}/> }
           {view === 'admin' && <AdminPanel state={state} disabled={disabled} mutate={mutate} onAccount={id => setModal({kind:'account',id})} onReports={() => navigate('reports')} onOperationChanged={()=>void load()} />}
           {view === 'reports' && <ReportsPanel state={state} now={now} />}
           {view === 'stock' && <StockPanel />}
