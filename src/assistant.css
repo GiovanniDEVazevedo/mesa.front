@@ -15,3 +15,9 @@
 .assistant-note{display:flex;gap:8px;align-items:flex-start;color:#594f3e;font-size:14px}
 .assistant-note svg{flex-shrink:0}.assistant-actions small{width:100%;color:#594f3e}
 @media(max-width:480px){.assistant-banner,.assistant-reply{padding:14px}.assistant-quick .btn{flex:1 1 42%}.assistant-confirm{padding:12px}}
+
+.assistant-device{min-height:100dvh;background:#f4f2ed;padding:16px 14px calc(24px + env(safe-area-inset-bottom));color:#28251f}
+.assistant-device-top{max-width:760px;margin:0 auto 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.assistant-device-top span{font-weight:800;margin-right:auto}
+.assistant-device-top .btn{min-height:44px;text-decoration:none}
+.assistant-device-link{justify-self:start}

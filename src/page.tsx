@@ -48,6 +48,10 @@ export default function Home() {
   const refreshSession=useCallback(async()=>{try{const response=await fetch('/api/session',{cache:'no-store',signal:AbortSignal.timeout(12000)});const data=await response.json() as Session;setSession(data);}catch{setSession({status:'error',error:'Confira sua conexão e tente novamente.'});}},[]);
   useEffect(()=>{void refreshSession();const interval=setInterval(()=>void refreshSession(),15000);return()=>clearInterval(interval);},[refreshSession]);
   if(session?.status!=='active')return <AccessScreen session={session} retry={()=>void refreshSession()}/>;
+  if(window.location.pathname.replace(/\/$/,'')==='/assistente'){
+    if(session.user.role!=='admin')return <main className="assistant-device"><h1>Acesso administrativo</h1><p>O assistente está reservado aos administradores do restaurante.</p><a className="btn secondary" href="/">Voltar ao Mesa</a></main>;
+    return <main className="assistant-device"><header className="assistant-device-top"><span>mesa. · Assistente</span><a className="btn secondary" href="/">Painel completo</a><a className="btn secondary" href="/auth/logout">Sair</a></header><AssistantPanel key={session.user.id} disabled={false} onChanged={()=>void refreshSession()}/></main>;
+  }
   return <Operation key={session.user.id+session.user.role} user={session.user} onAccessChanged={refreshSession}/>;
 }
 function Operation({user,onAccessChanged}:{user:StaffUser;onAccessChanged:()=>Promise<void>}) {

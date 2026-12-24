@@ -1,0 +1,16 @@
+{
+  "id": "/assistente",
+  "name": "Assistente Mesa",
+  "short_name": "Mesa Assistente",
+  "description": "Controle de estoque e cardápio para o administrador do restaurante.",
+  "lang": "pt-BR",
+  "start_url": "/assistente",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f2ed",
+  "theme_color": "#28251f",
+  "icons": [
+    {"src":"/assistente-192.png","sizes":"192x192","type":"image/png"},
+    {"src":"/assistente-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}
+  ]
+}

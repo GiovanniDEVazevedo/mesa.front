@@ -54,7 +54,16 @@ with sync_playwright() as p:
         assert stock['items'][0]['quantity_milli']==1000 and len(mutations)==2
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'), 'overflow'
         assert not errors,errors
+        page.goto('http://127.0.0.1:5182/assistente')
+        page.get_by_role('heading',name='Assistente do Mesa').wait_for()
+        assert page.locator('link[rel=manifest]').get_attribute('href')=='/assistente.webmanifest'
+        assert not page.get_by_role('navigation',name='Navegação principal').count()
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
+        if width==360:page.screenshot(path='/tmp/mesa-assistente-celular.png',full_page=True)
         role='waiter';page.reload()
+        page.get_by_role('heading',name='Acesso administrativo').wait_for()
+        assert not page.get_by_role('button',name='O que falta').count()
+        page.goto('http://127.0.0.1:5182/')
         page.locator('.app-shell').wait_for()
         assert not page.get_by_role('button',name='Assistente',exact=True).count()
         print(f'PASS {width}px: alerta, prévia, cancelar, confirmar, estoque, papel e largura')

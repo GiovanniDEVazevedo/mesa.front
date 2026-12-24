@@ -1,6 +1,6 @@
 # Assistente administrativo — primeira versão
 
-Acesse **Mais → Assistente** no celular ou **Assistente** no menu lateral. Requer a conta administrativa existente. Não é um chatbot generativo: interpreta um conjunto limitado de comandos em português, sem custo de inferência. É possível ditar pelo teclado Android.
+Acesse **Mais → Assistente** no celular ou **Assistente** no menu lateral. Para o S10e dedicado, acesse diretamente `/assistente` no domínio do Mesa após a publicação de uma versão validada. No Chrome Android toque em ⋮ → Adicionar à tela inicial (ou Instalar app, se oferecido). O atalho abre a interface exclusiva, mantendo o login e o controle de acesso. Não há cache offline de dados operacionais nem APK nativo. Requer a conta administrativa existente. Não é um chatbot generativo: interpreta um conjunto limitado de comandos em português, sem custo de inferência. É possível ditar pelo teclado Android.
 
 - Consultar: Organizar estoque; O que falta; Cardápio; Itens pausados.
 - Alterar: Pausar filé de frango; Ligar filé de frango; Adicionar 5 kg de arroz custo 30; Baixar 2 kg de arroz; Mínimo de arroz para 3 kg; Mover arroz para Mercearia. Os nomes acima são exemplos, use os cadastrados.

@@ -46,6 +46,7 @@ export function AssistantPanel({disabled,onChanged}:{disabled:boolean;onChanged:
   }
   return <section className="mesa-assistant">
     <header className="assistant-banner"><Bot size={32}/><div><h2>Assistente do Mesa</h2><p>Controle a operação com comandos simples. Alterações só após sua confirmação.</p></div></header>
+    {window.location.pathname.replace(/\/$/,'')!=='/assistente'&&<a className="btn secondary assistant-device-link" href="/assistente">Abrir versão para celular</a>}
     <div className="assistant-quick" aria-label="Ações rápidas">{['Organizar estoque','O que falta','Cardápio','Itens pausados'].map(label=><button key={label} className="btn secondary" disabled={disabled||pending} onClick={()=>void ask(label)}>{label}</button>)}</div>
     {history&&<p className="assistant-user">{history}</p>}
     <article className="assistant-reply" aria-live="polite"><strong><Bot size={17}/> Assistente</strong><p>{reply.text}</p>
